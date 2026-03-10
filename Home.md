@@ -4,6 +4,23 @@
 
 ***
 
+> Speculate is an emulator for [Sirocco](https://github.com/sirocco-rt) for faster inference of an observational spectrum's outflow parameters.
 
+## Getting Started
 
-🚨 Speculate is currently under construction and due for release in Q1 2026! 🚧
+- **[[Installation]]** — Local setup with Conda or pip
+
+## Speculate Tabs
+
+- **[[Home Tab]]** — Landing page and navigation
+- **[[Grid Downloader]]** — Download Sirocco model grids
+- **[[Grid Inspector]]** — Visualise and explore spectral grids
+- **[[Training Tool]]** — Train GP emulators
+- **[[Inference Tool]]** — MCMC inference on observed spectra
+- **[[Benchmark Suite]]** — Performance profiling and benchmarks
+
+## Development
+
+- **[[Developer Notes]]** — Contributing conventions and practices
+  - [[Developer Notes — Commit Conventions|Developer-Notes-—-Commit-Conventions]]
+  - [[Developer Notes — Editing Documentation|Developer-Notes-—-Editing-Documentation]]
