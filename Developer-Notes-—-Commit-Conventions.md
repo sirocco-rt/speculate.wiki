@@ -116,6 +116,18 @@ dev branch                          main branch
 
 ---
 
+## Python-Semantic-Versioning Authentication
+
+The release workflow uses a **fine-grained Personal Access Token (PAT)** stored as the repository secret `SPECULATE_VERSIONING_BOT_TOKEN`. This token allows python-semantic-release to push version bump commits and tags directly to `main`, bypassing the branch protection ruleset.
+
+- The PAT is scoped to the `speculate` repository only, with **Contents: Read and Write** permission.
+- The token owner's account must have **Write** access to the repository (which satisfies the ruleset bypass).
+- Without the PAT, the workflow would use the default `GITHUB_TOKEN`, which is blocked by branch protection.
+
+> **⚠️ Token Expiry:** The fine-grained PAT expires **yearly**. When it expires, the release workflow will fail silently (no version bumps or tags will be created). To renew: generate a new token at GitHub → Settings → Devel*oper Settings → Fine-grained tokens, then update the `SPECULATE_VERSIONING_BOT_TOKEN` secret in the repository settings. Next expire is **22nd March 2027**
+
+---
+
 ## Quick Reference
 
 ```bash
