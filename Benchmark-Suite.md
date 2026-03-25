@@ -1,9 +1,11 @@
 # Benchmark Suite
 
-Profile and benchmark Speculate's performance.
+The Benchmark Suite evaluates emulator quality across three tiers of increasing complexity.  It produces a JSON report card and an interactive marimo diagnostic page.
 
 ---
 
-The Benchmark Suite tab provides tools for measuring emulator accuracy and inference performance across different configurations.
+### Sub-pages
 
-_TODO: Add details about benchmark metrics, report viewing, and comparison tools._
+- **[[Benchmark Suite — Tier 1 Grid Reconstruction]]** — Surrogate fidelity metrics (does the emulator reproduce its training data?)
+- **[[Benchmark Suite — Tier 2 Parameter Recovery]]** — Predictive power metrics (can it recover parameters of unseen simulations?)
+- **[[Benchmark Suite — Tier 3 Observational Spectra]]** — Real-world utility (can it fit observations and produce physically plausible inputs?)
