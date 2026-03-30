@@ -119,3 +119,8 @@ The model is set to the posterior mean and plotted against the data using Starfi
 | Wide posterior on nuisance params | Data does not constrain them | Freeze at MLE values, or use the playground to narrow priors |
 | Δσ > 3 on a grid parameter | Inference has missed the truth | Check that priors include the true value; inspect corner plot for degeneracies |
 | Banana-shaped contours | Strong parameter degeneracy | Expected for correlated parameters (e.g. `disk.mdot` vs `wind.mdot`); report both marginalised and joint constraints |
+
+
+## Export for Verification
+
+The inference tool's "Export .pf Template" feature writes a Sirocco parameter file at the posterior-mean values, allowing users to run a full radiative transfer simulation and compare against the emulator prediction.
