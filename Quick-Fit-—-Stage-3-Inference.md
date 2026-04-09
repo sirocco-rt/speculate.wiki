@@ -1,0 +1,127 @@
+# Quick Fit — Stage 3 Inference
+
+Load a trained Quick Fit model, configure parameters, and run chi-squared MLE.
+
+> ← Back to [[Quick Fit]]
+
+---
+
+## Overview
+
+Stage 3 performs Maximum Likelihood Estimation using a trained Quick Fit model (exported in Stage 2) and an observational spectrum.  It mirrors parts of the [[Inference Tool]]'s MLE stage but uses a simpler chi-squared cost function — there is no GP residual correction.
+
+---
+
+## Pre-trained Model Selector
+
+The dropdown scans `Grid-Emulator_Files/` for `.npz` files containing `_qfnn_` (NN ensemble) or `_qfgrid_` (grid interpolation) in the filename.  Each entry is tagged with its model type.
+
+When a model is loaded, it reconstructs the full emulator pipeline from the self-contained `.npz`:
+
+- **NN models:** PyTorch `QuickFitNN` instances are rebuilt from the saved state dicts and architecture configs.
+- **Grid interpolation models:** `scipy.interpolate.RegularGridInterpolator` instances are reconstructed from the stored grid points and PCA weights.
+- **PCA data:** Eigenspectra, mean, std, and wavelength array are loaded for spectrum reconstruction.
+- **Scalers:** Input and output normalisation parameters are restored.
+
+An info callout displays the model type, number of ensemble members, parameter count, flux scale, and wavelength range.
+
+> **Note:** You do not need to have trained the model in the current session — any previously exported Quick Fit `.npz` file can be loaded directly.
+
+---
+
+## Observation Input
+
+### File Selector
+
+A dropdown lists all `.csv`, `.txt`, and `.dat` files in `observation_files/`.  The file must contain columns named `Wavelength` and `Flux` (case-insensitive).  An optional `error` column provides per-pixel uncertainties; if absent, 5 % fractional errors are assumed.
+
+### Drag-and-Drop Upload
+
+Alternatively, drag and drop a CSV file into the upload area.
+
+### Wavelength Range
+
+A range slider restricts the fitting window within the model's valid wavelength range.  Only data within this window is used for the chi-squared calculation.
+
+---
+
+## Flux Transform
+
+The **Observation Flux Transform** dropdown is automatically constrained to offer only two options: the emulator’s training scale (auto-detected from model metadata or filename) and `"linear"` (no transform).  This prevents users from selecting an incompatible scale combination (e.g. applying a log transform to an observation when the emulator was trained on continuum-normalised spectra).
+
+| Scale | Transform applied to observation |
+|-------|----------------------------------|
+| **linear** | No change |
+| **log** | $f_{\text{obs}} \to \log_{10}(f_{\text{obs}})$, errors propagated as $\sigma \to \sigma / (|f| \ln 10)$ |
+| **continuum-normalised** | $f_{\text{obs}} \to f_{\text{obs}} / f_{\text{cont}}$ (power-law continuum estimate) |
+
+---
+
+## Parameter Configuration
+
+The parameter configuration table lists all model parameters plus three **nuisance parameters**.
+
+### Grid Parameters
+
+For each physical parameter in the trained model:
+
+| Control | Description |
+|---------|-------------|
+| **Fix** | Lock at a single value (excluded from optimisation) |
+| **Value** | Starting value (defaults to midpoint of training range) |
+| **Min / Max** | Bounds for the optimiser |
+
+Default bounds come from the training grid's parameter extremes.
+
+### Nuisance Parameters
+
+| Parameter | Symbol | Default | Range | Description |
+|-----------|--------|---------|-------|-------------|
+| **Av** | $A_V$ | 0.0 | 0 – 2 | Dust extinction in magnitudes.  Applied via `fitzpatrick99` if the `extinction` package is installed; otherwise skipped |
+| **log_scale** | $\ln\Omega$ | auto-centred | $\pm 5$ around auto | Log flux scaling factor to match observation amplitude.  Auto-centred from the ratio of observation to emulator midpoint flux (computed in linear space even for log-scale emulators) |
+| **cheb_1** | $c_1$ | 0.0 (fixed) | −0.5 – 0.5 | First-order Chebyshev polynomial coefficient for a multiplicative continuum correction |
+
+Unlike the full [[Inference Tool]], Quick Fit does **not** include GP covariance parameters (`log_amp`, `log_ls`).  The nuisance parameter set is intentionally minimal.
+
+> **Tip:** `cheb_1` is fixed by default.  Enable it only if the observation has a residual tilt not captured by the flux transform.
+
+---
+
+## Chi-squared MLE
+
+### Cost Function
+
+The optimiser minimises:
+
+$$\chi^2 = \sum_i \left( \frac{f_{\text{obs},i} - f_{\text{model},i}}{\sigma_i} \right)^2$$
+
+The model spectrum is generated as:
+
+1. **Normalise** input parameters using the stored min-max scaler.
+2. **Predict** PCA weights via the NN ensemble mean (or grid interpolation).
+3. **Reconstruct** flux: $f = \mathbf{w} \cdot (\mathbf{E} \odot \sigma_f) + \mu_f$
+4. **Convert to linear** — if the emulator was trained in log space, convert $f \to 10^{f}$ so that nuisance transforms are applied in linear flux space.
+5. **Apply extinction** (Av) if non-zero.
+6. **Apply Chebyshev correction** (cheb_1) if non-zero.
+7. **Apply flux scaling** ($e^{\ln\Omega}$).
+8. **Convert back** — if in log mode, convert back to $\log_{10}$ for comparison.
+9. **Interpolate** the model onto the observation’s wavelength grid.
+10. **Compute** $\chi^2$ against the observation.
+
+> **Note:** Steps 4 and 8 ensure that nuisance parameters (extinction, scaling, Chebyshev tilt) are always applied multiplicatively in linear flux space, even when the emulator outputs $\log_{10}(f)$.  This avoids the mathematically incorrect application of multiplicative corrections in logarithmic space.
+
+### Optimiser Options
+
+| Method | Type | Notes |
+|--------|------|-------|
+| **Nelder-Mead** | Derivative-free simplex | Default; robust and reliable for moderate dimensions.  Uses adaptive simplex. |
+| **L-BFGS-B** | Quasi-Newton (bounded) | Faster convergence on smooth surfaces; uses box bounds from Min/Max |
+| **CMA-ES** | Evolutionary strategy | Population-based; robust for complex, multi-modal landscapes.  Requires the `cma` package (`pip install cma`).  Initial guess is set to the midpoint of bounds with $\sigma_0 = 0.5$. |
+
+**Max Iterations** (default 10 000) controls the stopping criterion.
+
+### Uncertainty Estimation
+
+**Ensemble errors** (NN only) — Each ensemble member is used as a *separate* emulator and the MLE is re-run independently.  The standard deviation of best-fit values across ensemble members quantifies model uncertainty.
+
+> **Note:** These are frequentist point estimates, not full posteriors.  For publication-quality uncertainties, use the [[Inference Tool]]'s MCMC (Stage 4).

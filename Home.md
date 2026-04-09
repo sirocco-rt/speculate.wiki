@@ -17,6 +17,7 @@
 - **[[Grid Inspector]]** — Visualise and explore spectral grids
 - **[[Training Tool]]** — Train GP emulators
 - **[[Inference Tool]]** — MCMC inference on observed spectra
+- **[[Quick Fit]]** — Lightweight NN/RBF emulators with chi-squared MLE
 - **[[Benchmark Suite]]** — Performance profiling and benchmarks
 
 ## Development
