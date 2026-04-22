@@ -33,7 +33,9 @@ An info callout displays the model type, number of ensemble members, parameter c
 
 ### File Selector
 
-A dropdown lists all `.csv`, `.txt`, and `.dat` files in `observation_files/`.  The file must contain columns named `Wavelength` and `Flux` (case-insensitive).  An optional `error` column provides per-pixel uncertainties; if absent, 5 % fractional errors are assumed.
+A dropdown lists all `.csv`, `.txt`, and `.dat` files in `observation_files/`.  The file must contain columns named `Wavelength` and `Flux` (case-insensitive).  An optional `error` column provides per-pixel uncertainties; if absent, Quick Fit fits a smooth continuum and assigns a conservative 5 % continuum-relative fallback uncertainty.
+
+If an imported file carries `sigma_source = synthetic_sirocco_continuum` and still has no `error` column, Quick Fit instead uses the same fixed 2 % Sirocco synthetic fallback as the Inference tool.  No runtime epsilon calibration is performed.
 
 ### Drag-and-Drop Upload
 
@@ -42,6 +44,8 @@ Alternatively, drag and drop a CSV file into the upload area.
 ### Wavelength Range
 
 A range slider restricts the fitting window within the model's valid wavelength range.  Only data within this window is used for the chi-squared calculation.
+
+The **View Selected Spectrum** preview uses the same observation transform as the fit itself.  If the loaded spectrum includes an `error` column, the preview also shows a cyan uncertainty band after propagating those errors through the selected flux transform.
 
 ---
 

@@ -39,12 +39,20 @@ Parameter indices are parsed from the digits after `_emu_` in the filename.  For
 
 ### Observation File
 
-Upload a CSV with columns `Wavelength` and `Flux`.  An optional `error` column provides per-pixel uncertainties; if absent, a 5 % fractional error is assumed.
+Upload a CSV with columns `Wavelength` and `Flux`.  An optional `error` column provides per-pixel uncertainties; if absent, Speculate fits a smooth continuum and assigns a fixed continuum-relative fallback uncertainty at each pixel.
+
+For user-uploaded spectra, the current generic fallback is a conservative 5 % of the fitted continuum.
+
+If an imported file carries `sigma_source = synthetic_sirocco_continuum` and still has no `error` column, the inference notebook instead uses the same fixed 2 % Sirocco synthetic fallback as the validation test-grid path.
 
 - Drag-and-drop into the upload area, or select from previously uploaded files in `observation_files/`.
 - Files can be deleted via the 🗑️ button.
 
 ### Test Grid (Validation)
+
+For Sirocco test-grid spectra, Speculate does **not** estimate epsilon at runtime.  It uses a fixed 2 % continuum-relative fallback, chosen once from the offline calibration study in `regression_tests/calibrate_sirocco_sigma.py`.
+
+That one-off study scanned candidate windows across the full CV spectrum range, measured robust fractional continuum residuals in the cleanest windows for representative `run0.spec` inclinations (30°, 55°, 80°), and then rounded the conservative result to 2 %.
 
 Select a spectrum from the paired Sirocco validation test grid.  This mode:
 
@@ -81,4 +89,4 @@ The transform is auto-detected from the emulator filename (`_log_`, `_scaled_`),
 
 ## Spectrum Preview
 
-The **View Selected Spectrum** accordion shows an interactive Altair chart of the loaded data within the current wavelength window and flux transform.  This is a quick sanity check before proceeding to Stage 2.
+The **View Selected Spectrum** accordion shows an interactive Altair chart of the loaded data within the current wavelength window and flux transform.  If the loaded spectrum includes an `error` column, the preview also shows a cyan uncertainty band after propagating those errors through the selected flux transform.  This is a quick sanity check before proceeding to Stage 2.

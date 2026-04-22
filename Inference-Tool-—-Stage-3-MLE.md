@@ -32,7 +32,14 @@ The observation is cropped to the wavelength range set in Stage 1 and transforme
 | **log** | $f \to \log_{10}(f)$, with errors propagated as $\sigma_{\log} = \sigma / (f \ln 10)$ |
 | **scaled** | $f \to f / \bar{f}$ |
 
-If no `error` column is present, a 5 % fractional uncertainty is assumed.  Sigmas are floored at 1 % of the absolute flux to prevent division-by-zero in the likelihood.
+If no `error` column is present, Speculate fits a smooth continuum and assigns a fixed continuum-relative fallback uncertainty at each pixel.  The fallback sigma is kept in native linear-flux units and then propagated through the selected flux transform.
+
+- **User-uploaded spectra:** conservative 5 % of the fitted continuum.
+- **Sirocco test-grid spectra:** fixed 2 % of the fitted continuum, calibrated offline with `regression_tests/calibrate_sirocco_sigma.py`.
+
+If an imported observation file carries `sigma_source = synthetic_sirocco_continuum` and has no `error` column, the same fixed 2 % Sirocco fallback is used there as well.
+
+The Sirocco 2 % value is a frozen constant from a one-time offline study; Speculate does not recalculate epsilon during notebook use.
 
 ### 2. Model Initialisation
 
