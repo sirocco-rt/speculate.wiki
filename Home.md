@@ -25,7 +25,7 @@ The two deployments expose different sets of tools, deliberately:
 | Mode | Tools exposed | Intended use |
 |------|---------------|--------------|
 | **Local install** | Home, Grid Downloader, Grid Inspector, Training Tool, Inference Tool, Quick Fit, Benchmark Suite | Full workflow: downloads, GP training, MCMC inference, and benchmarking |
-| **HuggingFace Space** | Home, Grid Inspector, Quick Fit | Lightweight browsing of grids and pretrained quick-look fitting |
+| **[HuggingFace Space](https://huggingface.co/Sirocco-rt)** | Home, Grid Inspector, Quick Fit | Lightweight browsing of grids and pretrained quick-look fitting |
 
 The hosted Space cannot train new emulators, run MCMC, or execute the
 benchmark suite. Use a local install if you need any of those workflows.
