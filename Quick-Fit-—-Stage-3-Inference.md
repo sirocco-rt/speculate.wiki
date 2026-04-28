@@ -14,7 +14,13 @@ Stage 3 performs Maximum Likelihood Estimation using a trained Quick Fit model (
 
 ## Pre-trained Model Selector
 
-The dropdown scans `Grid-Emulator_Files/` for `.npz` files containing `_qfnn_` (NN ensemble) or `_qfgrid_` (grid interpolation) in the filename.  Each entry is tagged with its model type.
+The dropdown scans `Grid-Emulator_Files/` for exported Quick Fit NPZ files:
+
+- `_qfnn_` for a single neural network
+- `_qfnn-ensemble_` for an ensemble neural network
+- `_qfgi_` for grid interpolation
+
+Each entry is tagged with its model type.
 
 When a model is loaded, it reconstructs the full emulator pipeline from the self-contained `.npz`:
 
@@ -33,13 +39,13 @@ An info callout displays the model type, number of ensemble members, parameter c
 
 ### File Selector
 
-A dropdown lists all `.csv`, `.txt`, and `.dat` files in `observation_files/`.  The file must contain columns named `Wavelength` and `Flux` (case-insensitive).  An optional `error` column provides per-pixel uncertainties; if absent, Quick Fit fits a smooth continuum and assigns a conservative 5 % continuum-relative fallback uncertainty.
+A dropdown lists observation files from `observation_files/`. The imported spectrum must provide `Wavelength` and `Flux` columns. An optional `error` column provides per-pixel uncertainties; if it is absent, Quick Fit estimates a fallback uncertainty from the observation continuum.
 
 If an imported file carries `sigma_source = synthetic_sirocco_continuum` and still has no `error` column, Quick Fit instead uses the same fixed 2 % Sirocco synthetic fallback as the Inference tool.  No runtime epsilon calibration is performed.
 
 ### Drag-and-Drop Upload
 
-Alternatively, drag and drop a CSV file into the upload area.
+You can also upload a CSV file directly into the notebook.
 
 ### Wavelength Range
 
@@ -118,11 +124,11 @@ The model spectrum is generated as:
 
 | Method | Type | Notes |
 |--------|------|-------|
-| **Nelder-Mead** | Derivative-free simplex | Default; robust and reliable for moderate dimensions.  Uses adaptive simplex. |
+| **CMA-ES** | Evolutionary strategy | Current default; population-based and robust for complex, multi-modal landscapes.  Requires the `cma` package (`pip install cma`).  Initial guess is set to the midpoint of bounds with $\sigma_0 = 0.5$. |
+| **Nelder-Mead** | Derivative-free simplex | Robust simplex search for moderate dimensions. Uses adaptive simplex. |
 | **L-BFGS-B** | Quasi-Newton (bounded) | Faster convergence on smooth surfaces; uses box bounds from Min/Max |
-| **CMA-ES** | Evolutionary strategy | Population-based; robust for complex, multi-modal landscapes.  Requires the `cma` package (`pip install cma`).  Initial guess is set to the midpoint of bounds with $\sigma_0 = 0.5$. |
 
-**Max Iterations** (default 10 000) controls the stopping criterion.
+**Max Iterations** defaults to 20000. **Restarts** defaults to 3; the first run uses the configured initial values, and later restarts begin from random points inside the active bounds.
 
 ### Uncertainty Estimation
 

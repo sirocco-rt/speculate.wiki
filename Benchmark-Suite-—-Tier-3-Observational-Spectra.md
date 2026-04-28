@@ -1,27 +1,45 @@
 # Benchmark Suite — Tier 3 Observational Spectra
 
-Tier 3 measures **real-world utility**: can the emulator fit actual observations and produce physically plausible inputs for the radiative transfer code?
+Measure observational goodness-of-fit and posterior-predictive coverage when no synthetic ground truth is available.
+
+> ← Back to [[Benchmark Suite]]
 
 ---
 
 ## Overview
 
-Tier 3 applies the trained emulator to observed UV spectra and evaluates how well the inferred model reproduces the data.  Unlike Tier 2 (which uses synthetic spectra with known ground truth), Tier 3 has no "correct answer" — goodness-of-fit and physical plausibility are the primary criteria.
+Tier 3 is the realistic-data check. It reads an observation from CSV,
+trims it to the benchmark wavelength range, builds a continuum-based
+uncertainty when the file lacks an `error` column, and runs the same
+MLE-plus-MCMC pipeline used by the [[Inference Tool]]. The reported
+outputs focus on goodness of fit (reduced χ²) and posterior-predictive
+calibration (the fraction of observed pixels falling inside the
+2.5–97.5 percentile predictive envelope).
 
----
+Tier 3 is **not** a truth-recovery benchmark; the truth is unknown.
+When a grid identifier is available, the tier additionally exports a
+Sirocco `.pf` template at the posterior mean so the inferred parameters
+can be verified outside the emulator with a full Sirocco run.
 
-## Planned Metrics
+## Current Outputs
 
-_TODO: Document Tier 3 metrics as they are developed._
-
-| Metric | Scope | Description |
+| Output | Scope | Description |
 |--------|-------|-------------|
-| **Reduced χ²** | Per-observation | Goodness-of-fit at the MAP/posterior-mean solution |
-| **Posterior Predictive Coverage** | Per-observation | Fraction of observed flux points within the 95% posterior predictive envelope |
-| **Sirocco verification RMSE** | Per-observation | Spectral RMSE between emulator prediction and full Sirocco simulation at inferred parameters |
+| **Reduced χ²** | Per observation | Fit quality at the MLE solution |
+| **PPC coverage** | Per observation | Fraction of observed pixels that fall inside the 2.5 to 97.5 percentile posterior-predictive envelope |
+| **MCMC summary** | Per observation | Posterior summary statistics returned by the Tier 3 MCMC pass |
+| **MCMC convergence flag** | Per observation | Whether the Tier 3 MCMC helper reported convergence |
+| **Optional `.pf` path** | Per observation | Exported Sirocco input file when a grid name is available and export succeeds |
 
----
+## What Tier 3 Is Not
 
-## Export for Verification
+- It is **not** a truth-recovery benchmark like Tier 2.
+- It does **not** currently compute a built-in Sirocco verification RMSE in the backend.
 
-The inference tool's "Export .pf Template" feature writes a Sirocco parameter file at the posterior-mean values, allowing users to run a full radiative transfer simulation and compare against the emulator prediction.
+## Behind The Scenes
+
+The posterior predictive check draws a subset of posterior samples, evaluates the model flux for each one, and measures what fraction of the observed flux points lie inside the resulting 95% predictive envelope.
+
+## Export For Verification
+
+If a grid identifier is available, Tier 3 attempts to export a Sirocco `.pf` file from the posterior-mean parameters so you can run a full radiative-transfer verification outside the emulator. Export failures are logged and do not stop the benchmark; `pf_path` appears in the report only when the export succeeds.

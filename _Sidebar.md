@@ -2,6 +2,8 @@
 
 - [[Home]]
 - [[Installation]]
+- [[Quick Start|Quick-Start]]
+- [[Troubleshooting, FAQ, and Glossary|Troubleshooting-FAQ-Glossary]]
 
 **Speculate Tabs**
 - [[Home Tab]]

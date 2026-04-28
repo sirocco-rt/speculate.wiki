@@ -1,37 +1,57 @@
 # Benchmark Suite — Tier 2 Parameter Recovery
 
-Tier 2 measures **predictive power**: can the emulator recover the physical parameters of unseen simulations?
+Measure whether the full inference workflow can recover parameters of held-out synthetic spectra with known truth.
+
+> ← Back to [[Benchmark Suite]]
 
 ---
 
 ## Overview
 
-Tier 2 uses a held-out test grid (spectra not used during training) to evaluate the full inference pipeline: emulator prediction → MLE → MCMC posterior sampling → comparison with known ground truth.
+Tier 2 is the end-to-end recovery test. For each held-out test-grid
+spectrum it loads the spectrum, extracts the ground-truth parameters
+from the lookup metadata, runs the full MLE plus `emcee` MCMC pipeline,
+and aggregates posterior-mean errors, posterior coverage, posterior
+shrinkage, and CRPS into a per-parameter summary. Failed fits and
+non-converged MCMC runs are recorded with stage-level diagnostics rather
+than suppressed.
 
----
+Use Tier 2 when a Tier 1 result looks acceptable and you need to
+confirm that the rest of the inference workflow — priors, MLE search,
+MCMC sampler — actually delivers calibrated posteriors at
+training-equivalent resolution.
 
 ## Current Metrics
 
 | Metric | Scope | Description |
 |--------|-------|-------------|
-| **RMSE of posterior means** | Per-parameter | Accuracy of point estimates |
-| **Bias** | Per-parameter | Systematic over/underestimate |
-| **CRPS** | Per-parameter | Continuous Ranked Probability Score — proper scoring rule combining sharpness and calibration |
-| **Shrinkage** | Per-parameter | $1 - \sigma_{\text{post}} / \sigma_{\text{prior}}$; information gain from the data |
-| **Coverage @ 68%, 95%** | Per-parameter | Fraction of test cases where truth falls within credible interval |
-| **PP-plot** | Per-parameter | Coverage probability curve — well-calibrated models lie on the diagonal |
+| **RMSE** | Per parameter | Root-mean-square error of posterior means versus the true values |
+| **Bias** | Per parameter | Mean signed offset of posterior means versus truth |
+| **CRPS** | Per parameter | Continuous Ranked Probability Score computed from posterior samples |
+| **Shrinkage** | Per parameter | Relative posterior narrowing compared with the Uniform prior width |
+| **Coverage @ 68%, 95%, 99.7%** | Per parameter | Empirical credible-interval coverage |
+| **Coverage curve** | Per parameter | PP-style coverage values across many nominal credibility levels |
 
----
+The tier summary also tracks how many spectra were processed, how many failed, and how many MCMC runs did not converge.
 
-## Planned Enhancements
+## Parameter Transform Notes
 
-_TODO: Document additional Tier 2 metrics as they are developed._
+Ground-truth comparison happens in physical Sirocco units where needed.
 
-- Joint (multi-parameter) coverage assessment
-- Posterior predictive spectral residual at recovered parameters
-- Improved convergence diagnostics and failure classification
+- `param1` is converted from `log10(disk.mdot)` back to an absolute disk mass-loss rate.
+- `param2` is stored as a wind-to-disk ratio and is converted to an absolute wind mass-loss rate after `disk.mdot` is known.
+- `param3` and `param5` are converted back from log-space.
+- Other active parameters are compared in their direct stored units.
 
----
+## Outputs
+
+Tier 2 reports currently carry:
+
+- per-spectrum fit summaries
+- aggregate metric tables by parameter
+- failure counts and a `failure_log` with the failed stage, error message, and traceback
+- convergence counts
+- serialised posterior payloads when the report is saved with them included, including samples, labels, summaries, full chains, and best-fit spectrum data when available
 
 ## References
 

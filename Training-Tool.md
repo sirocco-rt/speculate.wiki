@@ -1,9 +1,123 @@
 # Training Tool
 
-Train Gaussian Process emulators on Sirocco spectral grids.
+Train a PCA-plus-Gaussian-process emulator from a local Sirocco grid and save it for inference or benchmarking.
 
 ---
 
-The Training Tool tab provides an interface for training GP emulators using PCA-compressed spectral grids. It includes live loss plotting, GP diagnostic visualisation, and model export.
+## Overview
 
-_TODO: Add details about training workflow, PCA configuration, GP diagnostics, and model saving._
+The Training Tool turns a directory of raw Sirocco `.spec` files into a
+spectral emulator that the [[Inference Tool]] and [[Benchmark Suite]]
+can consume. It performs three stages in one notebook: it processes the
+selected grid into a uniform `(parameters, wavelengths)` array, decomposes
+each spectrum onto a low-dimensional PCA basis, and fits a Gaussian
+process to the PCA weights as a function of the physical parameters. The
+resulting `.npz` emulator file in `Grid-Emulator_Files/` records the PCA
+basis, GP hyperparameters, kernel choice, training flags, and full loss
+history.
+
+Training is GPU-accelerated where a CUDA device is available; on CPU
+small grids still complete in reasonable time, but full-resolution grids
+become impractical. Continue-training mode exists so that an
+emulator can be extended without recomputing the PCA basis.
+
+## Availability
+
+| Mode | Available |
+|------|-----------|
+| Local install | Yes |
+| HuggingFace Space | No |
+
+## Workflow
+
+1. Select a local grid and the parameter axes that should become emulator
+   inputs.
+2. Choose preprocessing: wavelength range, flux scaling, optional boxcar
+   smoothing, and PCA component count.
+3. (Optional) Run **Test PCA Reconstruction** to check explained variance
+   before committing to GP training.
+4. Pick the optimiser, kernel, and per-component / strict-weight options.
+5. Train. The notebook streams the loss curve and writes the trained
+   emulator to disk when training completes.
+
+## Data Preparation Controls
+
+| Control | Effect |
+|---------|--------|
+| **Grid selector** | Chooses the local dataset folder under `sirocco_grids/` |
+| **Parameter multiselect** | Picks which grid axes become emulator inputs |
+| **Min / Max Wavelength** | Restricts the spectrum before grid processing and PCA |
+| **Flux Scale** | `linear`, `log`, or `continuum-normalised` preprocessing |
+| **Smooth Spectra (Boxcar = 5)** | Applies a 5-pixel boxcar smoothing pass before PCA |
+| **PCA Components** | Sets the retained PCA dimension |
+| **Test PCA Reconstruction** | Builds the processed grid (if needed) and runs `Emulator.test_pca(...)` for diagnostics |
+
+## GP Training Controls
+
+| Control | Default | Effect |
+|---------|---------|--------|
+| **Optimisation Method** | `Nelder-Mead` | Choose `Nelder-Mead`, `L-BFGS-B`, or `CMA-ES` |
+| **Max Iterations** | 10000 | Optimiser iteration cap |
+| **GP Kernel** | RBF (or saved kernel when continuing) | Choose `rbf`, `matern52`, or `matern32` |
+| **Strict Weight Fit** | off | Treats PCA weights as direct observations by removing the `iPhiPhi / lambda_xi` regularisation term; numerical jitter remains |
+| **Per-Component Training** | on | Optimises each PCA component independently using the block-diagonal covariance path |
+| **Refine λ_ξ after training** | on | Runs a 1-D bounded refinement of `lambda_xi` after per-component training (non-strict mode only) |
+| **Continue Training** | off | Reloads an existing emulator and extends training instead of starting fresh |
+
+## Behind The Scenes
+
+- The processed grid is written first as a configuration-specific
+  `_grid_*.npz` file. PCA and GP training read from that file rather than
+  re-processing the raw spectra each time.
+- `Emulator.from_grid(...)` performs PCA on the processed grid and
+  constructs the GP training problem with `block_diagonal=True`, which is
+  the path used for per-component training.
+- For per-component training, each PCA component is optimised
+  independently and `lambda_xi` is refined afterward when strict-weight
+  mode is off.
+- When a block-diagonal V₁₁ would exceed available GPU memory, the
+  backend falls back to a memory-efficient path that builds blocks on
+  the fly.
+
+In the per-component path the GP objective is the summed negative log-likelihood of the PCA weights,
+
+$$
+L = \sum_k \tfrac{1}{2}\!\left(\log \det V_{11,k} + w_k^\top V_{11,k}^{-1} w_k\right),
+$$
+
+where each $V_{11,k}$ combines the kernel matrix, optional `iPhiPhi / λ_ξ`
+regularisation, and variance-scaled jitter. Strict-weight mode removes
+the `λ_ξ` term.
+
+## Outputs
+
+- A processed grid file in `Grid-Emulator_Files/` keyed to the exact
+  parameter list, wavelength range, scale, and smoothing settings.
+- A trained emulator NPZ in `Grid-Emulator_Files/` containing the PCA
+  basis, GP hyperparameters, kernel type, training flags, explained
+  variance, and `loss_history`.
+- A processing log at `logs/grid_processing.log`.
+- Live notebook output: status, log lines, and the loss-vs-iteration
+  chart.
+
+## Troubleshooting
+
+- **No grid appears.** Populate `sirocco_grids/` first via
+  [[Grid Downloader]].
+- **PCA test refuses to run.** The grid selector and parameter
+  multiselect must both be set.
+- **Training is slow.** Reduce wavelength range, lower the PCA component
+  count, or enable a GPU.
+- **An emulator already exists for this configuration.** Use **Continue
+  Training** instead of starting from scratch if you want to extend it.
+- **Kernel mismatch warning while continuing.** The saved emulator's
+  kernel takes precedence; the dropdown is informational in that case.
+
+## References
+
+- `speculate_training.py` — full marimo notebook driving the tool.
+- `Starfish/emulator/emulator.py` — `Emulator.from_grid`, `train`, and
+  `test_pca` implementations.
+- [[Inference Tool]] — first-class consumer of the trained emulator.
+- [[Benchmark Suite]] — emulator-quality reports.
+

@@ -1,6 +1,6 @@
 # Inference Tool — Stage 4 MCMC
 
-Posterior exploration with emcee ensemble sampling.
+Sample the posterior around the MLE solution with `emcee`, then assess convergence and produce summary diagnostics.
 
 > ← Back to [[Inference Tool]]
 
@@ -8,119 +8,96 @@ Posterior exploration with emcee ensemble sampling.
 
 ## Overview
 
-Stage 4 uses the [emcee](https://emcee.readthedocs.io/) affine-invariant ensemble sampler to explore the posterior distribution around the MLE best-fit found in Stage 3.  This provides full uncertainty quantification via marginalised posterior distributions for every free parameter.
+Stage 4 takes the Stage 3 best-fit point as the initial walker centre
+and runs an `emcee` ensemble sampler with a weighted proposal mix
+(`DEMove` weight 0.8, `DESnookerMove` weight 0.2) chosen for robustness
+on multi-modal and weakly identified directions. The defaults — **64
+walkers**, **2500 steps**, and a **500-step** minimum burn-in floor —
+are a balance between coverage and runtime; effective burn-in and
+thinning are then chosen automatically from the per-parameter
+autocorrelation times where they can be estimated.
 
----
+Walkers are initialised in a truncated-normal ball around the MLE
+point, with width `0.15 × prior width` for Uniform priors or the prior
+standard deviation for Normal priors, and proposals outside the
+emulator grid are rejected before evaluating the likelihood. The
+resulting chain feeds the diagnostic plots and the [[Inference Tool —
+Export Results]] stage.
 
-## Configuration
+## Controls
 
-Before running, three controls set the sampler behaviour:
-
-| Setting | Default | Description |
-|---------|---------|-------------|
-| **Walkers** | 64 | Number of ensemble walkers.  Should be ≥ 2× the number of active parameters. |
-| **Steps** | 2500 | Total MCMC steps per walker. |
-| **Burn-in** | 200 | Manual burn-in (steps discarded from the start).  The automatic heuristic may override this if autocorrelation analysis suggests a longer burn-in. |
-
-### Freezing Parameters for MCMC
-
-An additional set of checkboxes lets you **freeze** parameters at their MLE best-fit values.  Frozen parameters are not sampled, reducing the dimensionality of the posterior.
-
-This is particularly useful for nuisance / hyperparameters (GP amplitude, length scale) that are well-constrained by MLE but would slow MCMC convergence if left free.
-
----
+| Control | Current default | What it does |
+|---------|-----------------|---------------|
+| **Walkers** | 64 | Sets the number of ensemble walkers |
+| **Steps** | 2500 | Sets the total number of MCMC steps per walker |
+| **Min Burn-in (floor)** | 500 | Sets the manual burn-in floor before autocorrelation-based adjustment |
+| **Freeze Parameters for MCMC** | off by default | Holds selected parameters at their Stage 3 best-fit values |
 
 ## Sampling Pipeline
 
-### 1. Proposal Ball
+1. **Apply the Stage 4 freeze choices** to the fitted model.
+2. **Initialise walkers** in a truncated-normal ball around the MLE point.
+3. **Reject proposals outside the emulator grid** before evaluating the likelihood.
+4. **Sample with `emcee.EnsembleSampler`** using:
+	- `DEMove` with weight 0.8
+	- `DESnookerMove` with weight 0.2
+5. **Estimate autocorrelation times** and choose burn-in and thinning.
+6. **Build diagnostics** with ArviZ and corner plots.
 
-Walkers are initialised in a Gaussian ball around the MLE best-fit.  Per-parameter scales are tuned to typical posterior widths:
+## Proposal Initialisation
 
-| Parameter type | Ball scale |
-|---------------|------------|
-| Grid parameters (e.g. `disk.mdot`) | 0.02 – 0.1 |
-| Inclination | 1.0 – 2.0 degrees |
-| Av | 0.1 |
-| log_scale | 0.5 |
-| GP log_amp | 1.0 |
-| GP log_ls | 0.5 |
+The initial walker ball is not hard-coded per parameter type.
 
-### 2. Sampling
+- For parameters with a Normal-family prior, the sampler uses the prior's own standard deviation.
+- For other priors, the current notebook uses
 
-The sampler runs one step at a time inside a marimo progress bar.  The log-probability function evaluates `SpectrumModel.log_likelihood(priors)` at each proposed parameter vector.
+$$
+\sigma = 0.15 \times (\text{prior width}).
+$$
 
-### 3. Autocorrelation Analysis
+The draws are truncated to stay inside the current prior support.
 
-After sampling, emcee's integrated autocorrelation time $\tau_k$ is estimated for each parameter.  This drives automatic burn-in and thinning:
+## Burn-In And Thinning
 
-$$\text{burn-in} = \max(\text{manual}, \max_k \tau_k), \quad \text{thin} = \max(1,\, \lfloor 0.3 \cdot \min_k \tau_k \rfloor)$$
+If autocorrelation estimation succeeds, the notebook uses:
 
-If autocorrelation estimation fails (chains too short or unstable), the manual burn-in is used with thin = 1.
+$$
+b = \max\left(b_{floor},\; 2\max_k \tau_k\right),
+\qquad
+s = \max\left(1,\; \lfloor 0.3\min_k \tau_k \rfloor\right).
+$$
 
-### 4. Post-processing
+Here `b` is the burn-in used and `s` is the thinning factor.
 
-The burnt, thinned chain is converted to an [ArviZ](https://arviz-devs.github.io/arviz/) `InferenceData` object for diagnostics.
-
----
+If autocorrelation estimation fails, the manual burn-in floor is used and thinning falls back to 1.
 
 ## Diagnostics
 
-### Raw Chain Trace
+Stage 4 currently builds:
 
-Walker traces for all parameters **before** burn-in removal.  Use this to visually check that walkers have converged to a common region and are not stuck in separate modes.
+- a **raw trace plot** before burn-in removal
+- a **post-burn trace plot** after burn-in and thinning
+- **ArviZ summary statistics**
+- **posterior plots**
+- **corner plots** with optional truth markers in validation mode
+- a **best-fit spectrum view** at the posterior mean
+- a **results table** with posterior mean, standard deviation, and median
 
-### Burnt Chain Trace
+The notebook also reports the final burn-in used, thinning factor, effective sample count, and per-parameter autocorrelation times when available.
 
-Walker traces **after** applying burn-in and thinning.  The display includes:
+## Behind The Scenes
 
-- Manual burn-in requested
-- Autocorrelation-based burn-in (if available)
-- Burn-in actually used (max of the two)
-- Thinning factor
-- Effective sample count
-- Per-parameter autocorrelation times
+The log-probability evaluation calls `SpectrumModel.log_likelihood(priors)`. In the current implementation the relative log-likelihood is
 
-### Posterior Distributions
+$$
+\log \mathcal{L} = -\frac{1}{2}\left(\log \det C + r^\top C^{-1} r\right),
+$$
 
-ArviZ kernel-density plots for each parameter, showing the marginalised 1D posterior.
+with the constant $-n\log(2\pi)/2$ omitted because it does not affect optimisation or sampling for a fixed observation.
 
-### ArviZ Summary Statistics
+## Troubleshooting
 
-A table of mean, standard deviation, HDI bounds, ESS, and $\hat{R}$ for every sampled parameter.
-
-### Corner Plot
-
-A [corner](https://corner.readthedocs.io/) plot showing all pairwise 2D marginalised posteriors with 16th/50th/84th percentile contours.  In validation mode, ground-truth values are overlaid as blue crosshairs.
-
-### Best-Fit Model Plot
-
-The model is set to the posterior mean and plotted against the data using Starfish's built-in `model.plot()`, showing the spectrum overlay and residuals.
-
-### Results Table
-
-| Column | Description |
-|--------|-------------|
-| **Parameter** | Friendly name |
-| **Mean** | Posterior mean |
-| **Std** | Posterior standard deviation |
-| **Median** | Posterior median |
-| **Truth** | Ground-truth value (validation mode only) |
-| **Δσ** | Offset from truth in units of posterior σ (validation mode only) |
-
----
-
-## Interpreting Results
-
-| Symptom | Likely cause | Action |
-|---------|-------------|--------|
-| Walkers stuck in different modes | Multi-modal posterior or poor MLE starting point | Re-run MLE with tighter priors; increase walkers |
-| Very high $\tau$ (~nsteps) | Chain has not converged | Increase step count; freeze nuisance params |
-| $\hat{R} \gg 1$ | Chains have not mixed | More steps, or reduce dimensionality by freezing parameters |
-| Wide posterior on nuisance params | Data does not constrain them | Freeze at MLE values, or use the playground to narrow priors |
-| Δσ > 3 on a grid parameter | Inference has missed the truth | Check that priors include the true value; inspect corner plot for degeneracies |
-| Banana-shaped contours | Strong parameter degeneracy | Expected for correlated parameters (e.g. `disk.mdot` vs `wind.mdot`); report both marginalised and joint constraints |
-
-
-## Export for Verification
-
-The inference tool's "Export .pf Template" feature writes a Sirocco parameter file at the posterior-mean values, allowing users to run a full radiative transfer simulation and compare against the emulator prediction.
+- **Walkers leave the useful region**: tighten the Stage 2 priors or freeze weakly constrained nuisance parameters.
+- **Autocorrelation times are invalid**: increase the total step count or reduce the sampled dimensionality.
+- **You see very few effective samples**: the chain is probably too short after burn-in and thinning.
+- **A parameter should stay fixed during posterior sampling**: freeze it here instead of rebuilding the Stage 3 model.

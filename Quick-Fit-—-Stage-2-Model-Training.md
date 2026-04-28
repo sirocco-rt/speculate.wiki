@@ -1,6 +1,6 @@
 # Quick Fit — Stage 2 Model Training
 
-PCA decomposition and NN ensemble (or grid interpolation) training with Optuna hyperparameter optimisation.
+Reduce the grid with PCA, then fit a lightweight neural network or a linear grid interpolator to the PCA weights.
 
 > ← Back to [[Quick Fit]]
 
@@ -8,128 +8,103 @@ PCA decomposition and NN ensemble (or grid interpolation) training with Optuna h
 
 ## Overview
 
-Stage 2 takes the grid data and configuration from Stage 1, performs PCA dimensionality reduction on the spectral flux matrix, and trains a surrogate model that maps **physical parameters → PCA weights**.  At inference time, predicted weights are projected back through the eigenspectra to reconstruct a full spectrum.
+Stage 2 is the local training step. Every surrogate — single neural
+network, three-member NN ensemble, or per-component
+`RegularGridInterpolator` — starts from the same PCA-reduced
+representation of the processed grid, with each wavelength pixel
+standardised before the decomposition and parameter inputs min–max
+normalised to `[0, 1]`. The neural-network path supports an optional
+fixed Optuna search of 30 trials over architecture and optimiser
+hyperparameters; the grid-interpolation path has no hyperparameters and
+is fastest of the three. Trained models are written as self-contained
+NPZ files into `Grid-Emulator_Files/` and can be reloaded by
+[[Quick Fit — Stage 3 Inference]] without re-running training.
 
----
+## Workflow
 
-## Pipeline
+1. **Load or build the processed grid** for the exact Stage 1 configuration.
+2. **Run PCA** on the flux matrix and store the eigenspectra, weights, mean, and standard deviation.
+3. **Normalise the input grid coordinates** to `[0, 1]`.
+4. **Train the selected surrogate**:
+	- a neural network on PCA weights
+	- or a linear grid interpolator on the same PCA weights
+5. **Review the loss and fit summary**.
 
-### 1. Flux Matrix Construction
+## PCA And Scaling
 
-The `flux_data` dictionary in the grid `.npz` is iterated in sorted key order.  For each entry, the flux array is trimmed to the wavelength window and the selected flux transform is applied (linear, log, or continuum-normalised).  Smoothing is applied if enabled.
+The processed grid flux matrix is standardised per wavelength pixel before PCA,
 
-The result is a flux matrix $\mathbf{F} \in \mathbb{R}^{N \times W}$ where $N$ is the number of grid spectra and $W$ is the number of wavelength pixels.
+$$
+\hat{f}_{ij} = \frac{f_{ij} - \mu_j}{\sigma_j},
+$$
 
-### 2. PCA Decomposition
+then reduced to the configured number of components. The selected parameter coordinates are min-max normalised so the surrogate sees a consistent input range at training and inference time.
 
-The flux matrix is standardised per pixel:
+## Neural-Network Path
 
-$$\hat{f}_{ij} = \frac{f_{ij} - \mu_j}{\sigma_j}$$
+`QuickFitNN` is a feed-forward PyTorch network that maps normalised parameters to PCA weights.
 
-where $\mu_j$ and $\sigma_j$ are the mean and standard deviation of pixel $j$ across all $N$ spectra.
+### Current Search And Default Behaviour
 
-`sklearn.decomposition.PCA` with $K$ components then produces:
-- **Eigenspectra** $\mathbf{E} \in \mathbb{R}^{K \times W}$ — the principal spectral modes
-- **Weights** $\mathbf{w} \in \mathbb{R}^{N \times K}$ — the projection of each grid spectrum onto the eigenspectra
+- The validation split is a fixed **90/10 random split** with seed 42.
+- Early stopping uses a patience of **50 epochs**.
+- Max epochs come from the Stage 2 training control.
+- If **Optuna Search** is enabled, the notebook runs **30 trials**.
+- If Optuna is disabled, the notebook uses a fixed default recipe.
 
-The total variance explained is displayed after decomposition.
+### Optuna Search Space
 
-### 3. Input Normalisation
+| Hyperparameter | Current values |
+|----------------|----------------|
+| `n_layers` | 2 to 5 |
+| `width_pattern` | `constant`, `expanding`, `funnel` |
+| `activation` | `ReLU`, `LeakyReLU`, `GELU` |
+| `dropout` | 0.0, 0.01, 0.05, 0.1 |
+| `dropout_strategy` | `uniform`, `increasing`, `last_only` |
+| `lr` | `1e-4` to `1e-2` on a log scale |
+| `weight_decay` | `1e-7` to `1e-2` on a log scale |
+| `batch_size` | 64, 128, 256 |
 
-Grid parameters are min-max normalised to $[0, 1]$:
+The current search keeps several settings fixed: batch normalisation is on, skip connections are off, the optimiser is AdamW, the scheduler is ReduceLROnPlateau, and the output weights are standardised.
 
-$$\hat{x}_i = \frac{x_i - x_{\min}}{x_{\max} - x_{\min}}$$
+### Fixed Default Recipe
 
-The scaler parameters ($x_{\min}$, $x_{\max}$, range) are stored within the exported model file so that identical normalisation can be applied at inference time.
+When Optuna is off, the current default neural-network recipe is:
 
----
+- 4 hidden layers of width 256
+- ReLU activations
+- dropout 0.01 with the `increasing` strategy
+- AdamW with learning rate `1.5e-3`
+- weight decay `5e-3`
+- batch size 128
+- ReduceLROnPlateau scheduler
+- standardised output weights
 
-## Neural Network Training
+### Ensemble Mode
 
-### Architecture
+If **Ensemble** is enabled, Quick Fit trains **3** neural-network members with different random seeds. The members share the same architecture and preprocessing, and their spread is later used as a lightweight uncertainty estimate.
 
-`QuickFitNN` is a configurable feed-forward network with:
+## Grid-Interpolation Path
 
-| Feature | Options |
-|---------|---------|
-| **Activations** | ReLU, GELU, SiLU, Mish, LeakyReLU, Tanh, ELU |
-| **Width patterns** | Constant, funnel (narrowing), expanding, bottleneck |
-| **Regularisation** | Dropout (uniform / increasing / last-only), batch normalisation |
-| **Skip connections** | Optional residual path from input to output |
+If **Grid Interpolation (Linear)** is selected, Quick Fit builds one `scipy.interpolate.RegularGridInterpolator` per PCA component. This path is fast and has no hyperparameter search, but it does not provide ensemble spread.
 
-### Optuna Hyperparameter Search
+## Results
 
-The **Optuna Trials** control (default 30) sets how many configurations are evaluated.  Each trial proposes a full architecture and training recipe, then evaluates it via **5-fold cross-validation** on the grid data:
+Stage 2 reports:
 
-| Hyperparameter | Search space |
-|----------------|-------------|
-| `n_layers` | 1 – 5 |
-| `width_pattern` | constant, funnel, expanding, bottleneck |
-| `activation` | ReLU, GELU, SiLU, Mish, LeakyReLU, Tanh, ELU |
-| `dropout` | 0.0, 0.01, 0.05, 0.1, 0.15, 0.2, 0.3 |
-| `dropout_strategy` | uniform, increasing, last_only |
-| `batch_norm` | True / False |
-| `skip_connections` | True / False |
-| `lr` | $10^{-5}$ – $10^{-2}$ (log scale) |
-| `weight_decay` | $10^{-7}$ – $10^{-2}$ (log scale) |
-| `batch_size` | 16, 32, 64, 128, 256, full-batch |
-| `optimizer` | Adam, AdamW, SGD+momentum |
-| `lr_scheduler` | none, cosine annealing, reduce-on-plateau, one-cycle |
-| `output_norm` | none, standard |
+- training status and live MSE traces
+- PCA variance retained by the selected component count
+- per-component fit summary statistics
+- the chosen hyperparameters when Optuna is enabled
 
-Trials that plateau are pruned early via Optuna's `MedianPruner`.  Each fold trains for up to 2 000 epochs with early stopping (patience = 50).
+## Model Files
 
-### Ensemble Training
+Quick Fit model exports are self-contained NPZ files under `Grid-Emulator_Files/`.
 
-After the search, the **Ensemble Size** control (default 5) determines how many independent models are trained using the best hyperparameters found by Optuna.  Each ensemble member:
+Current filename tags are:
 
-1. Is initialised with a different random seed.
-2. Trains on the **full** grid dataset (no holdout).
-3. Uses the same early stopping strategy (patience = 50, max 2 000 epochs).
-4. Saves the best checkpoint (lowest training loss).
+- `_qfnn_` for a single neural network
+- `_qfnn-ensemble_` for an ensemble neural network
+- `_qfgi_` for grid interpolation
 
-At inference time, all ensemble members predict independently and the mean prediction is used.  The spread across members provides a lightweight uncertainty estimate.
-
----
-
-## Grid Interpolation
-
-If **Grid Interpolation (Linear)** is selected instead of the NN, a `scipy.interpolate.RegularGridInterpolator` with linear interpolation is fitted to each PCA component independently on the structured parameter grid.  No hyperparameter search is needed — fitting is near-instantaneous.  However, grid interpolation does not produce an ensemble, so no ensemble-spread uncertainty is available.
-
-> **Note:** Grid interpolation requires the parameter grid to be structured (regular).  It works well for dense grids but may produce artefacts for sparse or irregular parameter spaces.
-
----
-
-## Training Results
-
-After training completes, Stage 2 displays:
-
-- A **summary callout** with the number of models, PCA variance explained, and mean/min $R^2$ across components.
-- A **per-component $R^2$ bar chart** — each bar shows how well the ensemble mean reproduces the PCA weights for that component on the training data.  Bars are green if $R^2 > 0.999$, orange otherwise.
-- An expandable **Best Hyperparameters** accordion listing the Optuna-selected configuration.
-
----
-
-## Model Export
-
-The **Export Quick Fit Model** button saves a `.npz` file to `Grid-Emulator_Files/` with the tag `_qfnn_` (NN) or `_qfgrid_` (grid interpolation) replacing `_grid_` in the source filename.
-
-The exported file is **self-contained** — it embeds everything needed for inference:
-
-| Key | Description |
-|-----|-------------|
-| `model_type` | `"nn"` or `"grid_interp"` |
-| `eigenspectra` | PCA eigenvectors $\mathbf{E}$ |
-| `flux_mean`, `flux_std` | Per-pixel normalisation statistics |
-| `wl` | Wavelength array (trimmed to training range) |
-| `grid_points`, `weights` | Original training data |
-| `param_names` | Parameter identifiers |
-| `input_scaler_*` | Min-max normalisation parameters |
-| `output_scaler_*` | Output standardisation (if used) |
-| `model_N_state` | PyTorch state dict for each ensemble member |
-| `model_N_config` | Architecture config (n_in, n_out, hidden sizes, etc.) |
-| `best_hparams` | JSON-encoded Optuna best trial parameters |
-| `scale`, `smoothing` | Flux transform settings used during training |
-| `selected_param_indices` | Which parameter indices were included |
-
-> **Tip:** The exported model file can be loaded directly in Stage 3 for inference without needing to retrain.
+These files store the PCA basis, wavelength grid, scaler metadata, model configuration, and either neural-network weights or interpolation arrays so Stage 3 can reload them directly.

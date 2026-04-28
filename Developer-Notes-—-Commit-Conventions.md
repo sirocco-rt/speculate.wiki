@@ -124,7 +124,7 @@ The release workflow uses a **fine-grained Personal Access Token (PAT)** stored 
 - The token owner's account must have **Write** access to the repository (which satisfies the ruleset bypass).
 - Without the PAT, the workflow would use the default `GITHUB_TOKEN`, which is blocked by branch protection.
 
-> **⚠️ Token Expiry:** The fine-grained PAT expires **yearly**. When it expires, the release workflow will fail silently (no version bumps or tags will be created). To renew: generate a new token at GitHub → Settings → Devel*oper Settings → Fine-grained tokens, then update the `SPECULATE_VERSIONING_BOT_TOKEN` secret in the repository settings. Next expire is **22nd March 2027**
+> **Token Expiry:** Fine-grained PATs expire according to their GitHub token settings. When this token expires, the release workflow cannot push version bump commits or tags. To renew it, generate a new fine-grained token at GitHub → Settings → Developer Settings → Fine-grained tokens, then update the `SPECULATE_VERSIONING_BOT_TOKEN` secret in the repository settings.
 
 ---
 

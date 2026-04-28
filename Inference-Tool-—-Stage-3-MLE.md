@@ -1,6 +1,6 @@
 # Inference Tool — Stage 3 MLE
 
-Maximum Likelihood Estimation with a choice of three optimisation algorithms.
+Find the maximum-likelihood point with a multi-restart optimiser before launching MCMC.
 
 > ← Back to [[Inference Tool]]
 
@@ -8,143 +8,121 @@ Maximum Likelihood Estimation with a choice of three optimisation algorithms.
 
 ## Overview
 
-Stage 3 finds the best-fit parameter vector by minimising the negative log-posterior (NLL).  Three optimisers are available via the **Optimization Method** dropdown:
+Stage 3 takes the priors and parameter assignments from Stage 2 and
+searches for the maximum-likelihood point. The default optimiser is
+**CMA-ES** with **10 000** maximum iterations and **3** restarts; the
+result is stored together with the active priors and frozen-parameter
+set, ready for Stage 4. Reusing the Stage 1 wavelength window and flux
+transform guarantees that the likelihood surface seen here is identical
+to the one MCMC will sample.
+
+The stage understands three optimisation strategies — CMA-ES,
+Nelder-Mead, and L-BFGS-B — each appropriate for different problem
+sizes and surfaces. CMA-ES is the recommended default because it is
+robust to multi-modal likelihood surfaces; Nelder-Mead is useful for
+smaller dimensions, and L-BFGS-B is fastest on smooth bounded surfaces.
+
+## Controls
 
 | Method | Type | Best for |
 |--------|------|----------|
-| **Nelder-Mead** | Derivative-free simplex | General use; robust default for low-to-moderate dimensions |
-| **L-BFGS-B** | Quasi-Newton (gradient-based) | Fast convergence when the likelihood surface is smooth |
-| **CMA-ES** | Evolutionary strategy | Complex, multi-modal landscapes; slower but very robust |
+| **CMA-ES** | Evolutionary strategy | Current recommended default for broad search and higher-dimensional fits |
+| **Nelder-Mead** | Derivative-free simplex | Useful for lower-dimensional fits and simplex-based local search |
+| **L-BFGS-B** | Quasi-Newton (finite-difference gradient) | Useful when the surface is smooth enough for bounded gradient-based search |
 
-The **Max Iterations** control (default 10 000) applies to all methods — for CMA-ES it maps to total function evaluations rather than generations.
+Additional Stage 3 controls are:
 
----
+| Control | Current default | What it does |
+|---------|-----------------|---------------|
+| **Max Iterations** | 10000 | Sets the iteration or evaluation budget |
+| **Restarts** | 3 | Runs the optimiser from multiple starting points and keeps the best result |
+| **Run MLE** | — | Starts the fit and stores the result for Stage 4 |
 
-## Pipeline
+## Data Preparation
 
-### 1. Data Preparation
+Before optimisation begins, Stage 3:
 
-The observation is cropped to the wavelength range set in Stage 1 and transformed to match the emulator's training scale:
+1. crops the observation to the Stage 1 wavelength window
+2. transforms fluxes to `linear`, `log`, or `continuum-normalised`
+3. propagates the uncertainty column, or builds the current fallback sigma when no `error` column exists
+4. constructs a `Spectrum` object from the transformed fluxes and sigmas
 
-| Transform | Operation |
-|-----------|-----------|
-| **linear** | No change |
-| **log** | $f \to \log_{10}(f)$, with errors propagated as $\sigma_{\log} = \sigma / (f \ln 10)$ |
-| **scaled** | $f \to f / \bar{f}$ |
+The current fallback behaviour is:
 
-If no `error` column is present, Speculate fits a smooth continuum and assigns a fixed continuum-relative fallback uncertainty at each pixel.  The fallback sigma is kept in native linear-flux units and then propagated through the selected flux transform.
+- uploaded observations use the continuum-based default uncertainty
+- synthetic Sirocco validation spectra use the fixed `synthetic_sirocco_continuum` path
 
-- **User-uploaded spectra:** conservative 5 % of the fitted continuum.
-- **Sirocco test-grid spectra:** fixed 2 % of the fitted continuum, calibrated offline with `regression_tests/calibrate_sirocco_sigma.py`.
+## Priors And Frozen Parameters
 
-If an imported observation file carries `sigma_source = synthetic_sirocco_continuum` and has no `error` column, the same fixed 2 % Sirocco fallback is used there as well.
+Stage 3 translates the Stage 2 UI state into a `SpectrumModel` plus a dictionary of frozen `scipy.stats` priors.
 
-The Sirocco 2 % value is a frozen constant from a one-time offline study; Speculate does not recalculate epsilon during notebook use.
+| Parameter type | Current prior behaviour |
+|---------------|------------------------|
+| Free grid parameter | Uniform between Stage 2 min and max |
+| Free `Av` | Uniform |
+| Free `log_scale` | Uniform, with an initial auto-bootstrap from one model evaluation |
+| Free `log_amp` | Normal, using the Stage 2 centre and a width derived from the UI range |
+| Free `log_ls` | Uniform |
+| Free `cheb_1` | Uniform |
+| Fixed parameter | Set directly on the model and removed from optimisation |
 
-### 2. Model Initialisation
+If both GP nuisance parameters are fixed, Stage 3 freezes the whole `global_cov` group on the model.
 
-A `SpectrumModel` is constructed from the loaded **Emulator**, the transformed **Spectrum**, initial **grid parameters** from Stage 2 UI values, and initial **global parameters** (Av, GP covariance, and optionally log_scale).
+## Optimisation Strategy
 
-### 3. Prior Construction
+Stage 3 derives a bounded search region from the active priors, then builds starting points for the chosen optimiser.
 
-Stage 2's UI state is translated into frozen `scipy.stats` distributions:
+### Shared Behaviour
 
-| Parameter type | Prior | scipy object |
-|---------------|-------|-------------|
-| Free grid parameter | Uniform(min, max) | `stats.uniform(loc=min, scale=max−min)` |
-| Free Av | Uniform(min, max) | `stats.uniform(loc, scale)` |
-| Free log_scale | Uniform(min, max) | `stats.uniform(loc, scale)` |
-| Free log_amp | Normal(centre, σ) | `stats.norm(loc=centre, scale=σ)` where σ = range/4 |
-| Free log_ls | Uniform(min, max) | `stats.uniform(loc, scale)` |
-| Fixed parameter | — | Parameter frozen on the model; excluded from optimisation |
+- Grid-parameter proposals outside the emulator training bounds are assigned a large penalty before the expensive likelihood evaluation.
+- The first starting point comes from the current model vector.
+- Additional restart starting points are drawn uniformly inside the derived bounds.
+- `log_scale` is bootstrapped at the starting point whenever it is free.
+- The notebook keeps the best result across all restarts.
 
-### 4. Bounds & Simplex
+### Nelder-Mead
 
-**All** methods derive box bounds from the priors (uniform → [min, max]; normal → [μ − 4σ, μ + 4σ]).
+- Uses a prior-spanning initial simplex on the first restart.
+- Recomputes an adaptive simplex around later random restart points.
+- Bootstraps `log_scale` at each simplex vertex when that parameter is active.
 
-**Nelder-Mead** additionally constructs a full initial simplex spanning the prior volume:
+### L-BFGS-B
 
-- For $N$ active parameters the simplex has $N+1$ vertices.
-- Each column is populated with evenly spaced points across the prior range (5 % inset from boundaries for uniform priors, ±2σ for normal priors).
-- Columns are rolled by their index so rows are offset, ensuring the simplex has full rank.
+- Uses the prior-derived box bounds directly.
+- Uses finite-difference gradients through SciPy's bounded optimiser.
 
-**L-BFGS-B** and **CMA-ES** start from the current model parameter vector and rely on the box bounds for constraint enforcement.
+### CMA-ES
 
-### 5. log_scale Bootstrapping
+- Uses the same prior-derived bounds.
+- Requires the optional `cma` package to be installed.
+- Is the current UI default because it is more robust to harder likelihood surfaces.
 
-If `log_scale` is a free parameter:
+The progress spinner updates every 50 evaluations with the current restart number, evaluation count, best NLL, and elapsed time.
 
-- **Nelder-Mead**: the model is evaluated at every simplex vertex to auto-calculate the optimal flux normalisation, replacing the prior-based value with a data-driven estimate.
-- **L-BFGS-B / CMA-ES**: a single evaluation at the starting point bootstraps `log_scale`.
+## Outputs
 
-### 6. Optimisation
+Stage 3 currently produces:
 
-A callback fires every 50 iterations, updating the marimo spinner with the current iteration count, best NLL, and elapsed time.
-
-#### Nelder-Mead (default)
-
-```
-method   = "Nelder-Mead"
-adaptive = True
-initial_simplex = <prior-spanning simplex>
-```
-
-The classic simplex algorithm with the `adaptive` flag for improved performance in higher dimensions.  No gradients required.
-
-#### L-BFGS-B
-
-```
-method = "L-BFGS-B"
-bounds = <box bounds from priors>
-ftol   = 1e-15
-gtol   = 1e-12
-eps    = 1e-5   (finite-difference step)
-```
-
-Quasi-Newton method using limited-memory BFGS with box constraints.  Gradients are approximated via finite differences.  Converges quickly on smooth likelihoods.
-
-#### CMA-ES
-
-```
-sigma0   = 0.5
-bounds   = <box bounds from priors>
-maxfevals = <max_iter>
-tolfun   = 1e-8
-```
-
-Covariance Matrix Adaptation Evolution Strategy — a population-based, derivative-free optimiser.  Each generation proposes a population of candidate solutions; the best are used to update the search distribution.  Requires the `cma` Python package (`pip install cma`).
-
-### 7. Output
-
-On completion, Stage 3 stores the fitted `SpectrumModel` and prior dictionary in reactive state for Stage 4.  The UI displays:
-
-- **Best-fit parameter table** — fitted values, with ground-truth comparison (Δ) in validation mode
-- **Global parameter values** — Av, log_scale, log_amp, log_ls
-- **NLL convergence curve** — raw NLL trace (green) overlaid with rolling minimum (red), with the initial 15 % of iterations cropped from the y-axis for better scaling
-- **Model fit plot** — Starfish's built-in model overlay and residual panel
-
----
+- a best-fit parameter table, with truth deltas in validation mode
+- a global-parameter summary
+- an NLL history plot
+- a model-versus-data fit view
+- reactive state for Stage 4 MCMC
 
 ## Which Optimiser Should I Use?
 
-| Scenario | Recommendation |
-|----------|---------------|
-| First run / general exploration | **Nelder-Mead** — robust, no extra dependencies |
-| Smooth likelihood, many free params | **L-BFGS-B** — significantly faster convergence |
-| Multi-modal or very noisy likelihood | **CMA-ES** — explores the landscape more thoroughly |
-| Quick sanity check | **L-BFGS-B** with low max iterations |
-
-You can run Stage 3 multiple times with different optimisers to compare results.
-
----
+| Situation | Practical default |
+|-----------|-------------------|
+| General first run | **CMA-ES** |
+| Lower-dimensional local search | **Nelder-Mead** |
+| Smooth bounded surface and you want speed | **L-BFGS-B** |
 
 ## Troubleshooting
 
 | Symptom | Likely cause | Action |
 |---------|-------------|--------|
-| NLL does not decrease | Priors too wide; optimiser lost in flat likelihood | Use the playground to narrow nuisance priors |
-| NLL oscillates wildly | Poor initial simplex or multi-modal posterior | Try CMA-ES, or fix GP parameters |
-| Converges to wrong minimum | Local minimum in high-dimensional space | Try CMA-ES, or fix some parameters then re-run |
-| Very slow convergence | Too many free parameters | Fix nuisance params at playground values, or switch to L-BFGS-B |
-| `log_scale (auto)` in results | log_scale was auto-calculated, not optimised | Set log_scale free in Stage 2 |
+| NLL barely changes | Priors are too broad or the optimiser is exploring a flat region | Tighten priors in Stage 2 or reduce free nuisance parameters |
+| Restarts land on very different minima | The surface is probably multi-modal | Prefer CMA-ES and compare the resulting fits carefully |
+| Optimisation is slow | Too many free parameters or a difficult search surface | Freeze weakly constrained parameters or try L-BFGS-B on a smoother setup |
+| `log_scale (auto)` appears in the results | `log_scale` was bootstrapped but not optimised as a free parameter | Leave it free in Stage 2 if you want it sampled by the optimiser |
 | `ImportError: cma` | CMA-ES package not installed | `pip install cma` |

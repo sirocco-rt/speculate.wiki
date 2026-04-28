@@ -1,6 +1,6 @@
 # Quick Fit — Stage 1 Grid Selection & Configuration
 
-Select a raw Sirocco grid, choose parameters, and configure the spectral processing pipeline.
+Decide whether Quick Fit will load a pretrained model or build a new lightweight surrogate from a local Sirocco grid.
 
 > ← Back to [[Quick Fit]]
 
@@ -8,103 +8,69 @@ Select a raw Sirocco grid, choose parameters, and configure the spectral process
 
 ## Overview
 
-Stage 1 configures the inputs for model training.  Unlike the [[Inference Tool]], which loads a *pre-trained* GP emulator, Quick Fit starts from the **raw parameter grid** and builds its own emulator from scratch.  This stage selects which grid, parameters, wavelength range, flux transform, and PCA dimensionality to use.
+Stage 1 is a router. It exposes two paths: load a pretrained Quick Fit
+NPZ from `Grid-Emulator_Files/` and skip directly to inference, or pick
+a local Sirocco grid and configure the preprocessing for a new training
+run. The HuggingFace Space supports only the pretrained-model path; the
+local training controls are hidden there.
 
----
+If training locally, this stage also fixes every preprocessing decision
+that propagates through the rest of the workflow: which grid axes are
+emulator inputs, the wavelength window, the flux scaling, optional
+boxcar smoothing, the PCA dimension, the surrogate type (neural network
+or linear grid interpolation), and ensemble / Optuna toggles for the
+neural-network path.
 
-## Grid Selector
+## Workflow
 
-The dropdown scans `Grid-Emulator_Files/` for `.npz` files containing `_grid_` in the filename — these are the raw Sirocco spectral grids (as opposed to `_emu_` files which are pre-trained GP emulators).
+1. **Select a pretrained model** if you want inference only, or choose a **local grid** to train a new Quick Fit model.
+2. **Choose the active parameters** for the local training path.
+3. **Set wavelength range, flux scale, smoothing, and PCA size**.
+4. **Choose the model type**: neural network or linear grid interpolation.
+5. **Optionally enable ensemble mode and Optuna search** for the neural-network path.
 
-Each entry shows:
-- The filename
-- Number of grid points (spectra)
-- Number of parameters
+## Controls
 
-### Grid file contents
+| Control | What it does |
+|---------|---------------|
+| **Pre-trained model selector** | Loads an existing Quick Fit NPZ and skips local training setup |
+| **Grid selector** | Chooses one of the known local Sirocco grid families in `sirocco_grids/` |
+| **Parameter multiselect** | Chooses which grid axes are used as model inputs |
+| **Min / Max Wavelength** | Restricts the spectral window used in PCA and training |
+| **Flux Scale** | Chooses `linear`, `log`, or `continuum-normalised` preprocessing |
+| **Smooth Spectra (Boxcar=5)** | Applies a 5-pixel boxcar smoothing pass before PCA |
+| **PCA Components** | Sets the retained PCA dimension |
+| **Test PCA Reconstruction** | Runs the current configuration through the PCA test path |
+| **Model Type** | Switches between **Neural Network** and **Grid Interpolation (Linear)** |
+| **Ensemble** | Trains multiple neural-network members for spread-based uncertainty |
+| **Optuna Search** | Runs the current fixed Optuna search routine before neural-network training |
 
-A `_grid_` `.npz` file contains:
+## Parameter Map
 
-| Key | Type | Description |
-|-----|------|-------------|
-| `grid_points` | `(N, P)` float array | Parameter values for each of the $N$ grid spectra across $P$ parameters |
-| `flux_data` | dict | Mapping of grid keys → `{"flux": array, "header": dict}` |
-| `wl` | `(W,)` float array | Wavelength grid in Ångströms |
-| `param_names` | list of str | Parameter identifiers (e.g. `"param1"`, `"param3"`) |
-| `grid_name` | str | Human-readable grid label |
+Quick Fit currently exposes these parameter indices:
 
-Once a grid is selected, an info bar displays the grid shape and wavelength coverage.
+| Index | Name |
+|-------|------|
+| 1 | `disk.mdot` |
+| 2 | `wind.mdot` |
+| 3 | `KWD.d` |
+| 4 | `KWD.mdot_r_exponent` |
+| 5 | `KWD.acceleration_length` |
+| 6 | `KWD.acceleration_exponent` |
+| 7 | `Boundary_layer.luminosity` |
+| 8 | `Boundary_layer.temp` |
+| 11 | `Inclination` |
 
----
+Parameters 7 and 8 appear only for boundary-layer grids.
 
-## Parameter Multiselect
+## Behind The Scenes
 
-After a grid is loaded, the **parameter multiselect** lists every parameter axis in the grid.  Each option is labelled with its index and physical name from the parameter map:
+- Local training uses the Speculate grid-interface classes for the supported Sirocco grids.
+- HuggingFace mode is a real routing restriction, not just a UI hint: the notebook hides the local training path there.
+- The PCA test path uses the same processed-grid configuration that Stage 2 later consumes for training.
 
-| Index | Parameter | Description |
-|-------|-----------|-------------|
-| 1 | `disk.mdot` | Accretion disc mass-loss rate |
-| 2 | `wind.mdot` | Wind mass-loss rate (ratio) |
-| 3 | `KWD.d` | Wind launch radius |
-| 4 | `KWD.mdot_r_exponent` | Radial mass-loss power law |
-| 5 | `KWD.acceleration_length` | Acceleration scale length |
-| 6 | `KWD.acceleration_exponent` | Acceleration power law |
-| 7 | `Boundary_layer.luminosity` | BL luminosity (only in `bl` grids) |
-| 8 | `Boundary_layer.temp` | BL temperature (only in `bl` grids) |
-| 9–11 | `Inclination` | Observer viewing angle (sparse / mid / full) |
+## Troubleshooting
 
-By default all parameters with index ≤ 9 are selected.  Deselecting a parameter removes it from the training input, effectively marginalising over that axis.
-
-> **Tip:** Removing parameters you don't need (e.g. boundary-layer parameters for a `no-bl` grid) reduces the input dimensionality and can improve emulator accuracy.
-
----
-
-## Wavelength Range
-
-Two number inputs set the minimum and maximum wavelength in Ångströms.  Defaults are auto-populated from the grid's `wl` array.  Only flux within this window is used for PCA decomposition and subsequent training.
-
----
-
-## Flux Scale
-
-The flux transform dropdown determines how spectra are processed before PCA:
-
-| Transform | Operation | When to use |
-|-----------|-----------|-------------|
-| **linear** | No transform | Default; preserves absolute flux values |
-| **log** | $f \to \log_{10}(f)$ | Compresses dynamic range for spectra spanning orders of magnitude |
-| **continuum-normalised** | $f \to f / f_{\text{cont}}$ | Removes the continuum shape; highlights spectral features |
-
-The continuum $f_{\text{cont}}$ is estimated by a power-law fit to each spectrum individually.
-
-> **Note:** Previous versions included "scaled" (divide by mean flux) and "continuum-subtracted" options.  These have been removed — the `log_scale` nuisance parameter already absorbs a multiplicative constant (making "scaled" redundant), and continuum subtraction is mathematically incompatible with the extinction correction (which is multiplicative on total flux, not residuals).
-
-### Smoothing
-
-An optional **Smooth Spectra** checkbox applies a 5-pixel boxcar kernel to every spectrum before PCA.  This suppresses high-frequency noise in the grid data at the cost of slightly reduced spectral resolution.
-
----
-
-## PCA Components
-
-The **PCA Components** slider (2–30, default 10) sets the number of principal components retained during dimensionality reduction.  More components capture finer spectral detail but increase the output dimensionality the NN/RBF must learn.
-
-The PCA decomposition:
-
-1. Computes the per-pixel mean $\mu_f$ and standard deviation $\sigma_f$ across all grid spectra.
-2. Normalises: $\hat{f} = (f - \mu_f) / \sigma_f$
-3. Fits `sklearn.decomposition.PCA` with $K$ components.
-4. Stores: eigenspectra $\mathbf{E} \in \mathbb{R}^{K \times W}$, weights $\mathbf{w} \in \mathbb{R}^{N \times K}$, mean, and std.
-
-The total variance explained is reported after training (Stage 2).
-
-> **Tip:** 10 components is a good starting point for most Sirocco grids — it typically captures > 99 % of the variance.
-
----
-
-## Model Type
-
-| Option | Description |
-|--------|-------------|
-| **Neural Network** | An Optuna-tuned feed-forward NN trained on PCA weights, with multiple ensemble members for uncertainty estimation |
-| **Grid Interpolation (Linear)** | `scipy.interpolate.RegularGridInterpolator` with linear interpolation on the structured parameter grid — no hyperparameter tuning, very fast, but no ensemble uncertainty |
+- **No raw grid appears**: Quick Fit expects a supported local dataset under `sirocco_grids/`.
+- **Only pretrained models are available**: you are in hosted mode, or a local install is simulating hosted mode.
+- **The parameter list looks shorter than expected**: boundary-layer parameters only appear for BL grids, and inclination is currently exposed through index 11.

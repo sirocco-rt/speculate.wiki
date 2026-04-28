@@ -47,6 +47,22 @@ git push origin master
 
 > **Note:** The wiki uses the `master` branch (not `main`).
 
+## Source-Grounded Workflow
+
+Before rewriting prose, verify against code:
+
+- Read the owning notebook or backend file first.
+- Check defaults, options, equations, and hosted/local behaviour against
+  code.
+- Keep an internal claim ledger while auditing pages so old wording is
+  not copied forward after implementation changes.
+- If code does not justify a recommendation, ask the project owner or
+  keep the wording neutral.
+
+The repository's documentation agent file
+(`.github/agents/Documentation.agent.md`) records the canonical voice,
+page structure, and forbidden patterns enforced across this wiki.
+
 ## Creating New Pages
 
 1. Create a new `.md` file. Use hyphens for spaces in the filename:

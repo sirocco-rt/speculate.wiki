@@ -1,34 +1,62 @@
 # Quick Fit
 
-Lightweight neural-network ensemble (or grid interpolation) emulator with chi-squared MLE fitting.
+Train or load a lightweight spectral surrogate, then run a fast χ² fit without the full GP-plus-MCMC workflow.
 
 ---
 
-Quick Fit provides a self-contained pipeline for building a fast spectral emulator directly from a Sirocco parameter grid and immediately fitting it to an observed spectrum.  Unlike the main [[Training Tool]] → [[Inference Tool]] workflow — which uses Gaussian Process emulators and full MCMC posterior exploration — Quick Fit is designed for rapid turnaround: train a model in minutes, get best-fit parameters in seconds.
+## Overview
 
-The workflow proceeds through four stages:
+Quick Fit is the streamlined fitting path through Speculate. Instead of
+the Gaussian-process emulator that powers the [[Inference Tool]], it
+builds either a feed-forward neural-network surrogate (single or
+3-member ensemble) or a per-PCA-component `RegularGridInterpolator` on
+top of the same PCA decomposition. The fit itself is a chi-squared
+minimisation with a small nuisance set (extinction, log scaling,
+optional Chebyshev tilt) and no GP residual term.
 
-1. **Stage 1 — Grid Selection & Configuration** — Select a raw Sirocco grid, choose parameters, set the wavelength range, flux transform, and PCA components.
-2. **Stage 2 — Model Training** — Decompose the grid spectra via PCA, then train an NN ensemble (Optuna-tuned) or linear grid interpolator on the PCA weights.
-3. **Stage 3 — Inference** — Load a trained Quick Fit model, load an observation, configure parameter priors, and run chi-squared MLE.
-4. **Stage 4 — Results & Export** — Inspect the best-fit overlay, residuals, and parameter uncertainties; export to CSV/JSON/PF.
+The trade-off is intentional: training and inference are minutes rather
+than hours, but uncertainties come from ensemble spread rather than a
+full posterior. Quick Fit is the right choice for grid exploration,
+first-look fits, or hosted use on the HuggingFace Space; the [[Inference
+Tool]] is the right choice for publication-quality posteriors.
 
-### When to use Quick Fit vs the full Inference Tool
+The workflow is four self-contained stages:
 
-| | Quick Fit | Inference Tool |
-|--|-----------|----------------|
-| **Emulator** | NN ensemble or grid interpolation | Gaussian Process |
-| **Training time** | Minutes | Longer (GP hyperparameter optimisation) |
-| **Fitting method** | Chi-squared MLE (Nelder-Mead / L-BFGS-B / CMA-ES) | MLE + MCMC posterior sampling |
-| **Uncertainty** | Ensemble spread | Full posterior (corner plots, ArviZ) |
-| **GP residual correction** | No | Yes (`log_amp`, `log_ls`) |
-| **Best for** | Quick exploration, large grids, initial parameter estimates | Publication-quality posteriors, model comparison |
+1. **[[Quick Fit — Stage 1 Grid Selection & Configuration]]** — either
+   load a pretrained model, or pick a Sirocco grid and configure
+   wavelength range, flux scale, smoothing, PCA size, and surrogate
+   type.
+2. **[[Quick Fit — Stage 2 Model Training]]** — PCA-reduce the grid and
+   train the chosen surrogate (with optional Optuna hyperparameter
+   search for neural networks).
+3. **[[Quick Fit — Stage 3 Inference]]** — load an observation,
+   configure parameters, and run χ² MLE with CMA-ES, Nelder-Mead, or
+   L-BFGS-B.
+4. **[[Quick Fit — Stage 4 Results & Export]]** — review the spectrum
+   overlay and residuals, then export to CSV / JSON / `.pf`.
 
-> **Tip:** Quick Fit is ideal for quickly narrowing down the parameter space before running a full MCMC analysis with the [[Inference Tool]].
+## Availability
 
-### Sub-pages
+| Mode | Quick Fit can |
+|------|---------------|
+| **Local install** | Train new surrogates and run inference |
+| **HuggingFace Space** | Load pretrained surrogates and run inference only |
 
-- **[[Quick Fit — Stage 1 Grid Selection & Configuration]]** — Grid/parameter selection, wavelength range, flux transform, PCA, model type
-- **[[Quick Fit — Stage 2 Model Training]]** — PCA decomposition, Optuna hyperparameter search, NN ensemble / grid interpolation training, model export
-- **[[Quick Fit — Stage 3 Inference]]** — Pre-trained model loading, observation input, parameter configuration, chi-squared MLE
-- **[[Quick Fit — Stage 4 Results & Export]]** — Spectrum overlay, residuals, parameter summary table, CSV/JSON/PF export
+## Quick Fit vs. The Inference Tool
+
+|  | Quick Fit | [[Inference Tool]] |
+|--|-----------|--------------------|
+| **Surrogate** | Neural network or linear grid interpolant on PCA weights | Gaussian process on PCA weights |
+| **Training cost** | Minutes | Substantially longer |
+| **Fit method** | χ² MLE (CMA-ES / Nelder-Mead / L-BFGS-B) | MLE plus `emcee` MCMC |
+| **Uncertainty** | Ensemble spread (NN ensembles only) | Full posterior with ArviZ + corner plots |
+| **GP residual term** | No | Yes (`global_cov:log_amp`, `log_ls`) |
+| **Best for** | Quick exploration, hosted use, narrowing parameter space | Publication-quality posteriors, validation against truth |
+
+> Use Quick Fit to bracket a region of parameter space, then re-run the
+> [[Inference Tool]] there for a publication-quality posterior.
+
+## References
+
+- `speculate_quick_fit.py` — full marimo notebook driving the tool.
+- [[Training Tool]] — GP equivalent for the [[Inference Tool]].
