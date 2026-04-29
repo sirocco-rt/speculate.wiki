@@ -33,7 +33,12 @@ This stage is local-only.
 |---------|---------------|
 | **Select Grid Dataset** | Scans `Grid-Emulator_Files/` for unique grid stems before `_emu_` |
 | **Select Trained Emulator** | Lists only `_emu_` files that start with the selected grid stem |
+| **Load Emulator** | Reads the selected NPZ from disk and attaches it to the notebook |
 | **Parameter Key** | Parses parameter digits from matching filenames and maps them to friendly parameter names |
+
+When `speculate_cv_no-bl_grid_v87f` is present in `Grid-Emulator_Files/` it is preselected as the default grid; otherwise the first grid in alphabetical order is used. Switching the grid or emulator dropdown clears any previously loaded emulator and releases its GPU caches before you load the new one.
+
+The **Load Emulator** button is deliberate. The dropdowns only select a file path; nothing heavy happens until you click Load. The load itself is relatively light — the large per-component Cholesky / V₁₁ caches are populated lazily on the first inference call (Stage 3 MLE), at which point the emulator decides between a fast cached path and a memory-efficient streamed path based on currently free VRAM (see [[Training Tool]] for the size estimate).
 
 The parameter-key logic also applies current CV grid conventions:
 

@@ -41,6 +41,14 @@ The most common fixes are:
 - In [[Quick Fit]], Stage 4 only appears after the Stage 3 fit finishes.
 - In [[Inference Tool]], export is only enabled after MCMC has produced samples.
 
+### Inference Is Slower Than Expected After Loading A Large Emulator
+
+The first MLE/MCMC call decides between a fast cached path and a memory-efficient streamed path based on currently free VRAM. If the per-component Cholesky cache won't fit, the emulator streams blocks one component at a time — mathematically identical, but noticeably slower under MCMC.
+
+- Free GPU memory by closing other notebooks or processes, then reload the emulator.
+- Train a smaller emulator (fewer parameters, fewer PCA components, narrower wavelength range).
+- Run on a GPU with more VRAM. The Training Tool's pre-training callout reports the expected inference-cache size for the current configuration so you can size the hardware in advance.
+
 ## FAQ
 
 ### What Is The Difference Between Quick Fit And The Inference Tool?

@@ -78,6 +78,17 @@ emulator can be extended without recomputing the PCA basis.
 - When a block-diagonal V₁₁ would exceed available GPU memory, the
   backend falls back to a memory-efficient path that builds blocks on
   the fly.
+- The pre-training callout estimates two memory footprints against the
+  currently free VRAM: peak training usage and the peak of the
+  reusable per-component Cholesky cache that the inference path tries
+  to build on first call. When that cache won't fit, inference falls
+  back to per-component streaming — mathematically identical, but
+  noticeably slower under MCMC. The callout uses **STOP** headings when
+  either footprint is expected to OOM and a **Warning** heading when
+  memory will be tight.
+- The grid dropdown defaults to `speculate_cv_no-bl_grid_v87f` when it
+  is present under `sirocco_grids/`; otherwise the first available grid
+  is selected.
 
 In the per-component path the GP objective is the summed negative log-likelihood of the PCA weights,
 

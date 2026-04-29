@@ -66,6 +66,7 @@ Parameters 7 and 8 appear only for boundary-layer grids.
 ## Behind The Scenes
 
 - Local training uses the Speculate grid-interface classes for the supported Sirocco grids.
+- The grid dropdown defaults to `speculate_cv_no-bl_grid_v87f` when it is present under `sirocco_grids/`.
 - HuggingFace mode is a real routing restriction, not just a UI hint: the notebook hides the local training path there.
 - The PCA test path uses the same processed-grid configuration that Stage 2 later consumes for training.
 
