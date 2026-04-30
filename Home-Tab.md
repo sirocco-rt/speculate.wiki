@@ -51,7 +51,7 @@ memory:
 
 - **Grid Inspector** streams or reads spectra for inspection.
 - **Quick Fit** supports lightweight pretrained-model inference only.
-- **Grid Downloader**, **Training Tool**, **Inference Tool**, and
+- **Model Downloader**, **Training Tool**, **Inference Tool**, and
   **Benchmark Suite** are locked.
 
 ## Troubleshooting

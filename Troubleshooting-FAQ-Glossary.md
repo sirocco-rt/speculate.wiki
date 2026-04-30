@@ -15,7 +15,7 @@ across multiple notebook pages.
 
 ### Missing Tools In The App Sidebar
 
-If the sidebar only exposes **Home**, **Grid Inspector**, and **Quick Fit**, you are in the hosted route set. Use a local install for Grid Downloader, Training Tool, Inference Tool, and Benchmark Suite.
+If the sidebar only exposes **Home**, **Grid Inspector**, and **Quick Fit**, you are in the hosted route set. Use a local install for Model Downloader, Training Tool, Inference Tool, and Benchmark Suite.
 
 ### No Local Grids Or Emulators Appear
 

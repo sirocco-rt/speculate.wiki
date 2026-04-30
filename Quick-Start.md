@@ -49,7 +49,7 @@ matches your environment.
    ```
 
 3. The Home tab should display **Local Mode Active** with the full sidebar
-   (Home, Grid Downloader, Grid Inspector, Training Tool, Inference Tool,
+   (Home, Model Downloader, Grid Inspector, Training Tool, Inference Tool,
    Quick Fit, Benchmark Suite). If only Home, Grid Inspector, and Quick Fit
    appear, you are in HuggingFace simulation mode — see [[Home Tab]].
 
@@ -57,7 +57,7 @@ matches your environment.
 
 A typical first session looks like this:
 
-1. Use [[Grid Downloader]] to fetch a published Sirocco grid into
+1. Use [[Model Downloader]] to fetch a published Sirocco grid into
    `sirocco_grids/`.
 2. Open [[Grid Inspector]] to confirm the grid contents and wavelength
    coverage and to overlay any observation you intend to fit.
@@ -75,12 +75,12 @@ The HuggingFace deployment is bandwidth-bound and locked to lightweight
 operations:
 
 - **Available:** [[Home Tab]], [[Grid Inspector]], [[Quick Fit]].
-- **Locked:** [[Grid Downloader]], [[Training Tool]], [[Inference Tool]],
+- **Locked:** [[Model Downloader]], [[Training Tool]], [[Inference Tool]],
   [[Benchmark Suite]].
 
-Quick Fit on the Space cannot train new models — it loads pretrained
-`.npz` files only. For anything beyond inspection or pretrained χ² fits,
-switch to a local install.
+Quick Fit on the Space cannot train new models — it auto-caches the small
+pre-trained Quick Fit `.npz` files and loads them locally. For anything beyond
+inspection or pre-trained χ² fits, switch to a local install.
 
 ## Working Directories
 

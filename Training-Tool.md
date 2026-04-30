@@ -114,7 +114,7 @@ the `λ_ξ` term.
 ## Troubleshooting
 
 - **No grid appears.** Populate `sirocco_grids/` first via
-  [[Grid Downloader]].
+  [[Model Downloader]].
 - **PCA test refuses to run.** The grid selector and parameter
   multiselect must both be set.
 - **Training is slow.** Reduce wavelength range, lower the PCA component

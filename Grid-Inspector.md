@@ -72,7 +72,7 @@ the grid.
 
 ## Troubleshooting
 
-- **No local grids appear.** Run [[Grid Downloader]] first to populate
+- **No local grids appear.** Run [[Model Downloader]] first to populate
   `sirocco_grids/`.
 - **Lookup table missing locally.** The inspector will try to download it
   from HuggingFace; if that fails, re-run the downloader so the dataset
@@ -85,6 +85,6 @@ the grid.
 ## References
 
 - `speculate_grid_inspector.py` — full marimo notebook driving the tool.
-- [[Grid Downloader]] — populate `sirocco_grids/` before inspection.
+- [[Model Downloader]] — populate `sirocco_grids/` before inspection.
 - [[Quick Fit]] / [[Inference Tool]] — fitting paths once the grid checks out.
 

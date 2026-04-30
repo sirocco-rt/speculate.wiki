@@ -40,7 +40,12 @@ The workflow is four self-contained stages:
 | Mode | Quick Fit can |
 |------|---------------|
 | **Local install** | Train new surrogates and run inference |
-| **HuggingFace Space** | Load pretrained surrogates and run inference only |
+| **HuggingFace Space** | Auto-cache pre-trained Quick Fit surrogates and run inference only |
+
+On the hosted Space, Quick Fit checks `Grid-Emulator_Files/` for the curated
+pre-trained models. If any are missing, it downloads the small Quick Fit model
+files from `Sirocco-rt/speculate_cv_emulators` before showing the usual model
+selector.
 
 ## Quick Fit vs. The Inference Tool
 

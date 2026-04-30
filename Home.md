@@ -24,7 +24,7 @@ The two deployments expose different sets of tools, deliberately:
 
 | Mode | Tools exposed | Intended use |
 |------|---------------|--------------|
-| **Local install** | Home, Grid Downloader, Grid Inspector, Training Tool, Inference Tool, Quick Fit, Benchmark Suite | Full workflow: downloads, GP training, MCMC inference, and benchmarking |
+| **Local install** | Home, Model Downloader, Grid Inspector, Training Tool, Inference Tool, Quick Fit, Benchmark Suite | Full workflow: downloads, GP training, MCMC inference, and benchmarking |
 | **[HuggingFace Space](https://huggingface.co/Sirocco-rt)** | Home, Grid Inspector, Quick Fit | Lightweight browsing of grids and pretrained quick-look fitting |
 
 The hosted Space cannot train new emulators, run MCMC, or execute the
@@ -33,7 +33,7 @@ benchmark suite. Use a local install if you need any of those workflows.
 ## Tools
 
 - **[[Home Tab]]** — Landing page and tool navigation.
-- **[[Grid Downloader]]** — Download Sirocco spectral grids from HuggingFace.
+- **[[Model Downloader]]** — Download Sirocco spectral grids and pre-trained emulator models from HuggingFace.
 - **[[Grid Inspector]]** — Browse raw Sirocco spectra and overlay observations.
 - **[[Training Tool]]** — Train PCA + Gaussian-process emulators.
 - **[[Inference Tool]]** — Fit a trained emulator to a spectrum with MLE and MCMC.

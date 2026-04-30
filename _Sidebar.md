@@ -7,7 +7,7 @@
 
 **Speculate Tabs**
 - [[Home Tab]]
-- [[Grid Downloader]]
+- [[Model Downloader]]
 - [[Grid Inspector]]
 - [[Training Tool]]
 - [[Inference Tool]]

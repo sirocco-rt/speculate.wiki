@@ -112,7 +112,7 @@ workflow.
 - **The UI is missing graphics.** Git LFS assets were not pulled. Run
   `git lfs install && git lfs pull` from the repository root.
 - **Hosted Space is missing tools.** Expected. Use a local install for
-  the [[Grid Downloader]], [[Training Tool]], [[Inference Tool]], or
+  the [[Model Downloader]], [[Training Tool]], [[Inference Tool]], or
   [[Benchmark Suite]].
 - **CUDA wheels failed to install.** Re-run `pip install` with the
   `--extra-index-url https://pypi.nvidia.com` flag, or use the Conda
