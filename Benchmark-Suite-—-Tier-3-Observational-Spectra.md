@@ -8,38 +8,117 @@ Measure observational goodness-of-fit and posterior-predictive coverage when no 
 
 ## Overview
 
-Tier 3 is the realistic-data check. It reads an observation from CSV,
-trims it to the benchmark wavelength range, builds a continuum-based
+Tier 3 is the realistic-data check. It reads each observation from CSV,
+trims it to the selected emulator's wavelength coverage, builds a continuum-based
 uncertainty when the file lacks an `error` column, and runs the same
-MLE-plus-MCMC pipeline used by the [[Inference Tool]]. The reported
-outputs focus on goodness of fit (reduced χ²) and posterior-predictive
-calibration (the fraction of observed pixels falling inside the
-2.5–97.5 percentile predictive envelope).
+MLE-plus-MCMC pipeline used by the [[Inference Tool]]. The MLE stage uses
+five restarts by default before the MCMC pass explores the posterior with
+64 walkers, 2500 steps, and a 500-step burn-in floor. The Benchmark Viewer
+shares the **MLE restarts (Tier 2/3)** and **MCMC steps (Tier 2/3)** controls
+between Tier 2 and Tier 3; Tier 3 keeps the inference-style 64-walker and
+500-burn-in defaults fixed.
+Explicit Tier 3 wavelength ranges must stay inside the emulator coverage;
+Speculate fails early rather than extrapolating emulator spectra beyond the
+trained wavelength grid.
 
 Tier 3 is **not** a truth-recovery benchmark; the truth is unknown.
-When a grid identifier is available, the tier additionally exports a
-Sirocco `.pf` template at the posterior mean so the inferred parameters
-can be verified outside the emulator with a full Sirocco run.
+Instead, it now performs a strict full-Sirocco verification step: the
+posterior-mean parameters are exported to a Sirocco `.pf`, Sirocco is run,
+the generated `.spec` is reduced to the columns Speculate uses, and the
+resulting Sirocco spectrum is compared with the observation and emulator
+posterior-mean model.
+
+Before Tier 3 runs, the Benchmark Viewer checks for the required Sirocco
+commands. Tier 3 fails immediately if `sirocco`, `Setup_Sirocco_Dir`, or
+`mpirun` (when more than one CPU is selected) is unavailable, or if the
+Sirocco subprocess exits with an error.
+
+If a remote session has forgotten the Sirocco path setup, Speculate first
+tries to repair the process environment by using `SIROCCO`, a sibling
+`sirocco/` checkout next to the `speculate/` repository, or `~/sirocco`.
+When found, it adds `bin/` to `PATH` and `py_progs/` to both `PATH` and
+`PYTHONPATH` before reporting missing commands.
 
 ## Current Outputs
 
 | Output | Scope | Description |
 |--------|-------|-------------|
-| **Reduced χ²** | Per observation | Fit quality at the MLE solution |
+| **Reduced χ²** | Per observation | Emulator posterior-mean fit quality |
+| **Sirocco reduced χ²** | Per observation | Full-Sirocco spectrum fit quality using the exported posterior-mean `.pf` |
 | **PPC coverage** | Per observation | Fraction of observed pixels that fall inside the 2.5 to 97.5 percentile posterior-predictive envelope |
 | **MCMC summary** | Per observation | Posterior summary statistics returned by the Tier 3 MCMC pass |
 | **MCMC convergence flag** | Per observation | Whether the Tier 3 MCMC helper reported convergence |
-| **Optional `.pf` path** | Per observation | Exported Sirocco input file when a grid name is available and export succeeds |
+| **Exact inclination** | Per observation | Posterior-mean inclination used as the single Sirocco observer angle |
+| **Artifacts** | Per observation | `.pf`, native `.spec`, reduced `.spec`, Sirocco logs, posterior samples/chains, and plot data |
 
 ## What Tier 3 Is Not
 
 - It is **not** a truth-recovery benchmark like Tier 2.
-- It does **not** currently compute a built-in Sirocco verification RMSE in the backend.
 
 ## Behind The Scenes
 
-The posterior predictive check draws a subset of posterior samples, evaluates the model flux for each one, and measures what fraction of the observed flux points lie inside the resulting 95% predictive envelope.
+The posterior predictive check draws up to 100 posterior samples by default,
+evaluates the model flux for each one, and measures what fraction of the
+observed flux points lie inside the resulting 95% predictive envelope.
 
-## Export For Verification
+The `.pf` export uses the posterior mean of the emulator grid parameters.
+If the emulator includes an inclination parameter (`param9`, `param10`, or
+`param11`), Tier 3 replaces the template observer list with exactly one
+`Spectrum.angle(0=pole)` value at the posterior-mean inclination and sets
+`Spectrum.no_observers` to `1`. `Spectrum_cycles` is left unchanged because
+it controls spectral Monte Carlo cycles, not the number of observer angles.
+After Sirocco finishes, the comparison spectrum is put through the same fitted
+`Av`, `log_scale`, and Chebyshev continuum terms used by the emulator best fit
+before plotting or computing Sirocco χ².
 
-If a grid identifier is available, Tier 3 attempts to export a Sirocco `.pf` file from the posterior-mean parameters so you can run a full radiative-transfer verification outside the emulator. Export failures are logged and do not stop the benchmark; `pf_path` appears in the report only when the export succeeds.
+Sirocco is launched as:
+
+```bash
+sirocco tier3_observation.pf
+```
+
+or, when more than one CPU is selected:
+
+```bash
+mpirun -np <N> sirocco tier3_observation.pf
+```
+
+The CPU control defaults to half of the detected system CPUs.
+
+While Sirocco is running, Speculate monitors the live `tier3_*.sig` signal
+file written by Sirocco and updates the Tier 3 progress text with the current
+ionization cycle. Once ionization finishes, the same progress text reports
+the current spectrum cycle. This monitoring is best-effort; if the signal file
+is not created yet, the run continues and the viewer waits for the next update.
+
+## Artifact Layout
+
+Each live benchmark creates a matching report and export directory:
+
+```text
+benchmark_results/benchmark_report_live_<timestamp>.json
+exports/benchmark_report_live_<timestamp>/
+```
+
+Each Tier 3 observation then gets its own child directory:
+
+```text
+exports/benchmark_report_live_<timestamp>/<observation_stem>/
+```
+
+That directory contains the exported `.pf`, Sirocco setup/run logs, the live
+Sirocco `.sig` signal log, native `.spec`, reduced `.spec`, posterior samples/chains, and plot-data
+arrays. The main saved artifacts are:
+
+```text
+tier3_<observation_stem>_posterior.npz
+tier3_<observation_stem>_plot_data.npz
+tier3_<observation_stem>_summary.json
+```
+
+The JSON report stores compact metrics plus references to these
+external artifacts so reports remain manageable. When reloading a report,
+the Tier 3 explorer reconstructs the corner plot, best-fit plot with the
+Sirocco overlay, PPC envelope, metric table, and posterior summary from
+those artifact paths. If the export directory has been moved or deleted,
+the viewer reports the missing artifact instead of rerunning Tier 3.
