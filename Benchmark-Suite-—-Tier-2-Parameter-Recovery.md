@@ -53,6 +53,34 @@ Tier 2 reports currently carry:
 - convergence counts
 - serialised posterior payloads when the report is saved with them included, including samples, labels, summaries, full chains, and best-fit spectrum data when available
 
+## Cornerplot Data Export
+
+The Tier 2 per-spectrum posterior explorer includes an **Export Cornerplot Data** button. It exports every available Tier 2 posterior in the active benchmark result, not only the spectrum currently selected by the slider. The number of exported datasets therefore matches the number of spectra with valid posterior payloads in the benchmark result.
+
+Each exported dataset contains:
+
+- retained post-burn, post-thin MCMC samples
+- displayed parameter labels and stable sample-column mappings
+- ground-truth values aligned to the cornerplot columns
+- prior ranges used by the full-prior-range corner view when available
+- posterior summary statistics, convergence state, spectrum filename, run number, inclination, burn-in, and freeze settings
+- cornerplot settings such as quantiles, contour levels, title format, and truth-line styling
+
+Bundle pattern:
+
+```text
+exports/benchmark_tier2_cornerplots_YYYYMMDD_HHMMSS/
+	manifest.json
+	001_tier2_run0/
+		samples.csv
+		metadata.json
+	002_tier2_run1/
+		samples.csv
+		metadata.json
+```
+
+This export works for fresh live runs and for saved reports that include embedded Tier 2 posterior payloads.
+
 ## References
 
 - Gneiting, T. & Raftery, A. E. (2007). "Strictly Proper Scoring Rules, Prediction, and Estimation." *JASA*, 102(477), 359–378.

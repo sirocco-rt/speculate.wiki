@@ -51,6 +51,28 @@ When found, it adds `bin/` to `PATH` and `py_progs/` to both `PATH` and
 | **Exact inclination** | Per observation | Posterior-mean inclination used as the single Sirocco observer angle |
 | **Artifacts** | Per observation | `.pf`, native `.spec`, reduced `.spec`, Sirocco logs, posterior samples/chains, and plot data |
 
+## Cornerplot Data Export
+
+The Tier 3 per-observation explorer includes an **Export Cornerplot Data** button. It exports one dataset for each observation with a valid posterior artifact, not only the observation currently selected by the slider. If an observation's posterior artifact has been moved or deleted, the export skips that observation and reports it in the warning message.
+
+Each exported dataset contains:
+
+- retained post-burn, post-thin MCMC samples loaded from `tier3_<observation_stem>_posterior.npz`
+- displayed parameter labels and internal labels when present in the artifact
+- posterior summary statistics, convergence state, exact inclination, and fit metrics
+- paths to the Tier 3 artifacts used to reconstruct the viewer plots
+- cornerplot settings such as quantiles, contour levels, and title format
+
+Bundle pattern:
+
+```text
+exports/benchmark_tier3_cornerplots_YYYYMMDD_HHMMSS/
+	manifest.json
+	001_tier3_<observation_stem>/
+		samples.csv
+		metadata.json
+```
+
 ## What Tier 3 Is Not
 
 - It is **not** a truth-recovery benchmark like Tier 2.

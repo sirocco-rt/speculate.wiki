@@ -39,6 +39,7 @@ quality when no ground truth exists.
   comparison is not currently implemented).
 - Inspect Tier 1 reconstruction overlays and per-component diagnostics.
 - Inspect Tier 2 serialised posterior payloads when present.
+- Export MCMC cornerplot data bundles for Tier 2 spectra and Tier 3 observations.
 - Launch new benchmark runs directly from the notebook.
 
 ## References
