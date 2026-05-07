@@ -1,0 +1,135 @@
+# Adding New Grids
+
+A source-grounded checklist for introducing a new Sirocco grid to Speculate.
+
+> ← Back to [[Developer Notes]]
+
+---
+
+## Overview
+
+Speculate treats a grid as more than a directory of `.spec` files. A supported
+grid needs a raw spectrum reader, shared metadata, parameter labels, inclination
+column handling, lookup-table conversion rules, and enough downstream wiring for
+the Training Tool, Quick Fit, Inference Tool, Benchmark Suite, and Grid
+Inspector to agree about what the grid contains.
+
+The central rule is to put grid-specific facts in
+`Speculate_addons/grid_registry.py` first. The notebooks should ask the registry
+for grid classes, labels, parameter tags, default values, and inclination
+columns instead of duplicating one-off assumptions.
+
+## Before starting
+
+Gather the facts that cannot be inferred safely from a filename:
+
+| Question | Why it matters |
+|----------|----------------|
+| What is the training grid directory name? | This becomes the stable grid key used by selectors and filenames. |
+| Is there a paired test grid? | Inference validation and Tier 2 benchmarks need a deterministic test-grid name. |
+| Which `.spec` columns contain wavelength and flux? | Grid interfaces and fixed-inclination training must read the correct columns. |
+| Which inclination angles are present? | Inclination selectors and trainable inclination axes need explicit mappings. |
+| Which physical axes define `runN.spec`? | `get_flux()` must reproduce the grid's run ordering exactly. |
+| Which axes are log-scaled in emulator space? | UI labels, diagnostics, lookup-table truth, and `.pf` export must use the same convention. |
+| Which Sirocco `.pf` keys do fitted parameters map to? | Tier 3 export needs physical Sirocco parameter names, not display labels. |
+| Does the grid need a custom input SED or template post-processing? | AGN grids, for example, generate QSOSED `.dat` and `.ls` files during export. |
+
+If any of these are uncertain, STOP and CHECK. Get an LLM to help (test)! Guessing here can produce spectra with the wrong physical interpretation.
+
+## Files usually touched
+
+| File | Grid-related responsibility |
+|------|-----------------------------|
+| `Speculate_addons/grid_registry.py` | Grid key, points, labels, log-axis flags, default parameters, inclination columns, test-grid names, lookup conversion, and emulator-to-physical conversion. |
+| `Speculate_addons/Spec_gridinterfaces.py` | `GridInterface` subclass that reads `.spec` files and maps selected parameters to `runN.spec`. |
+| `speculate_training.py` | Raw-grid processing, filename generation, inclination parameter handling, and trained-emulator discovery. |
+| `speculate_quick_fit.py` | Local raw-grid processing, Quick Fit model metadata, fixed-inclination handling, and parameter labels. |
+| `speculate_inference.py` | Emulator selection, validation test-grid discovery, inclination columns, and lookup-table truth labels. |
+| `Speculate_addons/speculate_benchmark.py` | Tier 2 test-grid loading, ground-truth extraction, MCMC labels, and Tier 3 `.pf` export conversion. |
+| `speculate_grid_inspector.py` | Local/hosted grid availability and raw-grid inspection behaviour. |
+| `speculate_model_downloader.py` | Hosted raw-grid dataset discovery and extraction, when the grid is published on HuggingFace. |
+| `Speculate_addons/hf_model_registry.py` | Pretrained emulator repositories, when curated models are published. |
+| `exports/templates/*.pf` and `exports/templates/speculate_pf_exporter.py` | Sirocco template selection, physical post-processing, and any generated input spectra. |
+| `speculate.wiki/` | User-facing grid notes and developer documentation. |
+
+
+## Implementation checklist
+
+1. Add your lightened and compress sirocco spectra to the Sirocco organisations HuggingFace Datasets, following the naming convention. The tools to aid in setting up a dataset can in `Speculate_addons/`.
+2. Add (Download) the raw grid under `sirocco_grids/<grid_name>/` and confirm it contains
+   `run*.spec` files plus `grid_run_lookup_table.parquet`.
+3. Add or update the paired validation grid under `sirocco_grids/<test_grid_name>/`
+   if inference validation or Tier 2 benchmarks should use it.
+4. Add the grid entry to `Speculate_addons/grid_registry.py`. At minimum this
+   should define `class_name`, `type`, `usecols`, `max_params`, any
+   `quickfit_*` overrides, `default_params`, `file_param_ids`,
+   `physical_param_ids`, points, labels, descriptions, benchmark map,
+   log-scaled parameter IDs, `inclination_param_ids`, inclination columns,
+   default fixed inclination, and test-grid name.
+5. Add a `GridInterface` subclass in `Speculate_addons/Spec_gridinterfaces.py`.
+   Its `get_flux()` method must reconstruct the correct `runN.spec` path from
+   the selected emulator-space parameter values.
+6. Use `os.path.join()` for spectrum paths and table-driven inclination lookup;
+   avoid arithmetic such as `2 + (angle - 30) / 5` unless that is truly the
+   grid's full inclination set.
+7. Use `format_param_tag()` and `parse_param_tag()` from the registry for
+   filenames. Speculate keeps the original concatenated digit tags for emulator
+   compatibility; parameter IDs must be sorted in progressively increasing
+   order, so tags such as `12391011` can be parsed as params 1, 2, 3, 9, 10,
+   and 11.
+8. Wire the grid through `get_grid_configs()` so Training and Quick Fit selectors
+   see the same class, `usecols`, default parameters, and inclination choices.
+9. Update inference and benchmark conversion paths so lookup-table rows and
+   fitted emulator values convert through shared registry helpers.
+10. Add or update `.pf` template support if Tier 3 should export Sirocco input
+   files. If the template contains repeated keys, such as multiple
+   `Input_spectra.model_file` lines, verify every occurrence is updated.
+11. Update Grid Inspector and downloader availability only when the raw dataset
+    is actually present locally or published in the hosted dataset list.
+12. Update wiki pages so users can identify the grid and developers can repeat
+    the integration pattern.
+
+## Defaults
+
+For axes with three or more values, Speculate uses the middle grid value as the
+default when that axis is fixed or omitted from a lower-dimensional emulator.
+For axes with exactly two values, use the higher value, i.e. index `1`, because
+there is no central grid point. This rule lives in `default_grid_value()` and is
+used by the registry-backed grid interfaces and export conversion helpers.
+
+Keep default policy close to the registry. A notebook-level fallback such as
+`55` degrees is acceptable only after the grid-specific default has been queried
+or when the grid is genuinely unknown.
+
+## Validation
+
+Run focused checks before handing the change to another reviewer:
+
+| Check | What it catches |
+|-------|-----------------|
+| Compile touched Python files in the project environment | Syntax errors and missing imports introduced by the new registry/interface path. |
+| Instantiate the new grid interface | Bad wavelength column, missing `run0.spec`, or broken skip-row handling. |
+| Verify low and high grid corners | Run-order mistakes in `get_flux()`. |
+| Cross-check lookup rows against `get_flux()` | Subtle parameter-order mistakes across the whole grid. |
+| Load spectra at every supported inclination | Incorrect column mapping or stale CV-only inclination assumptions. |
+| Convert lookup-table truth to emulator labels | Wrong log/linear convention or missing physical keys. |
+| Convert emulator values back to Sirocco physical keys | Tier 3 export mistakes before a long MCMC run. |
+| Export a temporary `.pf` when supported | Missing template keys, failed post-processing, or missing generated SED files. |
+| Smoke-check an existing CV grid | Regressions in shared metadata or inclination helpers. |
+
+Use the project virtual environment for runtime checks:
+
+```bash
+speculate/speculate_env/bin/python
+```
+
+The VS Code/Pylance snippet runner may use the system interpreter even after the
+workspace environment is configured, so import failures there are not always
+runtime failures.
+
+## References
+
+- `Speculate_addons/grid_registry.py` — shared grid metadata and conversion helpers.
+- `Speculate_addons/Spec_gridinterfaces.py` — raw-grid reader classes.
+- `exports/templates/speculate_pf_exporter.py` — `.pf` template selection and export post-processing.
+- [[Grid Inspector — Available Grids]] — user-facing summary of currently supported grids.

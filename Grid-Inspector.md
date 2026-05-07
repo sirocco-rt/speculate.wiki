@@ -16,14 +16,15 @@ several runs for side-by-side comparison, and overlay observed spectra.
 It works both for verification — confirming that a downloaded dataset is
 intact and covers your wavelength range — and for exploration, e.g.
 investigating how a single parameter changes the emergent spectrum across
-the grid.
+the grid. For a summary of the supported datasets, see
+[[Grid Inspector — Available Grids]].
 
 ## Availability
 
 | Mode | Data source |
 |------|-------------|
 | **Local install** | Reads extracted spectra from `sirocco_grids/<dataset>/`. Falls back to fetching a missing lookup table from HuggingFace. |
-| **HuggingFace Space** | Streams `runNNN.spec.xz` archives from the published dataset on demand and caches them for the current session. |
+| **HuggingFace Space** | Streams `runNNN.spec.xz` archives from the hosted published datasets on demand and caches them for the current session. |
 
 ## Workflow
 
@@ -84,6 +85,7 @@ the grid.
 
 ## References
 
+- [[Grid Inspector — Available Grids]] — brief descriptions of the supported CV and AGN grids.
 - `speculate_grid_inspector.py` — full marimo notebook driving the tool.
 - [[Model Downloader]] — populate `sirocco_grids/` before inspection.
 - [[Quick Fit]] / [[Inference Tool]] — fitting paths once the grid checks out.

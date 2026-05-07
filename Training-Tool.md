@@ -30,8 +30,8 @@ emulator can be extended without recomputing the PCA basis.
 
 ## Workflow
 
-1. Select a local grid and the parameter axes that should become emulator
-   inputs.
+1. Select a local grid, the physical parameter axes that should become
+  emulator inputs, and the inclination parameter treatment.
 2. Choose preprocessing: wavelength range, flux scaling, optional boxcar
    smoothing, and PCA component count.
 3. (Optional) Run **Test PCA Reconstruction** to check explained variance
@@ -45,7 +45,8 @@ emulator can be extended without recomputing the PCA basis.
 | Control | Effect |
 |---------|--------|
 | **Grid selector** | Chooses the local dataset folder under `sirocco_grids/` |
-| **Parameter multiselect** | Picks which grid axes become emulator inputs |
+| **Parameter multiselect** | Picks which non-inclination grid axes become emulator inputs |
+| **Inclination parameter** | Chooses one inclination treatment: a fixed observer angle or one trainable inclination axis such as sparse, mid, or full where the selected grid supports it |
 | **Min / Max Wavelength** | Restricts the spectrum before grid processing and PCA |
 | **Flux Scale** | `linear`, `log`, or `continuum-normalised` preprocessing |
 | **Smooth Spectra (Boxcar = 5)** | Applies a 5-pixel boxcar smoothing pass before PCA |
@@ -69,6 +70,11 @@ emulator can be extended without recomputing the PCA basis.
 - The processed grid is written first as a configuration-specific
   `_grid_*.npz` file. PCA and GP training read from that file rather than
   re-processing the raw spectra each time.
+- Physical parameters and the inclination parameter control are merged before
+  filenames and training grids are built. If the inclination parameter is
+  trainable, its parameter ID is included in the legacy concatenated parameter
+  tag. If a fixed observer angle is selected, that angle is encoded separately
+  as the `_<angle>inc` filename suffix.
 - `Emulator.from_grid(...)` performs PCA on the processed grid and
   constructs the GP training problem with `block_diagonal=True`, which is
   the path used for per-component training.
@@ -115,8 +121,8 @@ the `λ_ξ` term.
 
 - **No grid appears.** Populate `sirocco_grids/` first via
   [[Model Downloader]].
-- **PCA test refuses to run.** The grid selector and parameter
-  multiselect must both be set.
+- **PCA test refuses to run.** The grid selector, parameter multiselect, and
+  inclination parameter dropdown must all be set.
 - **Training is slow.** Reduce wavelength range, lower the PCA component
   count, or enable a GPU.
 - **An emulator already exists for this configuration.** Use **Continue

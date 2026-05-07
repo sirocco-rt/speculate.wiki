@@ -44,8 +44,8 @@ The workflow is four self-contained stages:
 
 On the hosted Space, Quick Fit checks `Grid-Emulator_Files/` for the curated
 pre-trained models. If any are missing, it downloads the small Quick Fit model
-files from `Sirocco-rt/speculate_cv_emulators` before showing the usual model
-selector.
+files from the configured CV and AGN emulator repositories before showing the
+usual model selector.
 
 ## Quick Fit vs. The Inference Tool
 

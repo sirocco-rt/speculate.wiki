@@ -9,6 +9,7 @@
 - [[Home Tab]]
 - [[Model Downloader]]
 - [[Grid Inspector]]
+  - [[Grid Inspector — Available Grids|Grid-Inspector-—-Available-Grids]]
 - [[Training Tool]]
 - [[Inference Tool]]
   - [[Inference Tool — Stage 1 Setup & Data Loading]]
@@ -30,3 +31,4 @@
 - [[Developer Notes]]
   - [[Developer Notes — Commit Conventions|Developer-Notes-—-Commit-Conventions]]
   - [[Developer Notes — Editing Documentation|Developer-Notes-—-Editing-Documentation]]
+  - [[Developer Notes — Adding New Grids|Developer-Notes-—-Adding-New-Grids]]

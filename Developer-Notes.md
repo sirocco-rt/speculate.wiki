@@ -20,4 +20,5 @@ em-dash separators in stage filenames.
   release workflow, and versioning details.
 - **[[Developer Notes — Editing Documentation]]** — How to clone, edit,
   and push wiki pages, plus the source-grounded review workflow.
+- **[[Developer Notes — Adding New Grids]]** — Checklist for adding a new Sirocco grid, from raw spectra and registry metadata through validation and documentation.
 

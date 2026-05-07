@@ -10,7 +10,8 @@ Sirocco grids are too large to ship inside the Speculate repository, so they
 are published as separate datasets under the
 [Sirocco-rt](https://huggingface.co/Sirocco-rt) HuggingFace organisation.
 Pre-trained Speculate emulator models are published separately under the
-`Sirocco-rt/speculate_cv_emulators` HuggingFace model repository.
+`Sirocco-rt/speculate_cv_emulators` and `Sirocco-rt/speculate_agn_emulators`
+HuggingFace model repositories.
 
 The Model Downloader is the supported local tool for bringing both resources
 onto your machine. It can decompress LZMA-encoded `.spec.xz` archives into
@@ -45,7 +46,7 @@ use this page to persist GP and Quick Fit models explicitly.
 
 ## Pre-trained Model Workflow
 
-1. Review the model list discovered from `Sirocco-rt/speculate_cv_emulators`.
+1. Review the model list discovered from the configured pretrained emulator repositories: `Sirocco-rt/speculate_cv_emulators` and `Sirocco-rt/speculate_agn_emulators`.
 2. Choose **All models**, **All GP emulators**, **All Quick Fit models**, or
    one specific model.
 3. Click **Download Selected Models**.
@@ -84,8 +85,8 @@ are skipped by default, so re-running the downloader is safe and quick.
 - **No datasets appear.** The HuggingFace dataset API query failed or returned
   nothing. Check connectivity and that the `Sirocco-rt` organisation is
   reachable.
-- **No model files appear.** Check that `Sirocco-rt/speculate_cv_emulators` is
-  public and contains supported `.npz` files with `_emu_`, `_qfnn_`,
+- **No model files appear.** Check that at least one configured model repository
+  is reachable and contains supported `.npz` files with `_emu_`, `_qfnn_`,
   `_qfnn-ensemble_`, or `_qfgi_` in their names.
 - **Lookup preview fails but grid download still works.** The dataset is
   missing `grid_run_lookup_table.parquet` or the parquet HTTP fetch failed.
