@@ -11,10 +11,11 @@ Measure whether the full inference workflow can recover parameters of held-out s
 Tier 2 is the end-to-end recovery test. For each held-out test-grid
 spectrum it loads the spectrum, extracts the ground-truth parameters
 from the lookup metadata, runs the full MLE plus `emcee` MCMC pipeline,
-and aggregates posterior-mean errors, posterior coverage, posterior
-shrinkage, and CRPS into a per-parameter summary. Failed fits and
-non-converged MCMC runs are recorded with stage-level diagnostics rather
-than suppressed.
+stores spectrum overlays for both the MLE optimum and the MCMC posterior
+mean, and aggregates posterior-mean errors, posterior coverage,
+posterior shrinkage, and CRPS into a per-parameter summary. Failed fits
+and non-converged MCMC runs are recorded with stage-level diagnostics
+rather than suppressed.
 
 Use Tier 2 when a Tier 1 result looks acceptable and you need to
 confirm that the rest of the inference workflow — priors, MLE search,
@@ -51,7 +52,35 @@ Tier 2 reports currently carry:
 - aggregate metric tables by parameter
 - failure counts and a `failure_log` with the failed stage, error message, and traceback
 - convergence counts
-- serialised posterior payloads when the report is saved with them included, including samples, labels, summaries, full chains, and best-fit spectrum data when available
+- serialised posterior payloads when the report is saved with them included, including samples, labels, summaries, full chains, MLE fit spectra, MCMC posterior-mean spectra, and likelihood diagnostics when available
+
+## Spectrum Fit Plots
+
+The Tier 2 per-spectrum explorer shows a **Spectrum Fits** panel when the
+active run includes saved spectral overlays. New reports store two separate
+fit states:
+
+| Tab | Meaning |
+|-----|---------|
+| **MLE Objective Optimum** | The emulated spectrum evaluated at the optimizer result returned by the MLE stage. This is the state tied to the reported MLE negative log-likelihood. |
+| **MCMC Posterior Mean** | The emulated spectrum evaluated at the posterior mean of the retained MCMC samples. This summarises the sampled posterior and can differ visibly from the MLE optimum. |
+
+Keeping these states separate is important because the MLE objective and the
+MCMC posterior summary are not guaranteed to identify the same spectrum. A
+visually better posterior-mean overlay does not necessarily have the same
+negative log-likelihood as the MLE optimum, and a poor posterior-mean overlay
+should not be interpreted as the optimizer's best point without checking the
+MLE tab.
+
+Saved checkpoints and reports produced after this change may include the
+following diagnostic payloads:
+
+- `mle_bestfit_spec` and `mle_likelihood_diagnostics`
+- `posterior_mean_bestfit_spec` and `posterior_mean_likelihood_diagnostics`
+
+Older saved reports may only contain the legacy `bestfit_spec` payload. In
+that case the viewer falls back to the available MCMC/posterior-mean spectrum
+and cannot reconstruct the missing MLE overlay without rerunning that spectrum.
 
 ## Cornerplot Data Export
 
