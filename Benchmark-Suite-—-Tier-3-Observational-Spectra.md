@@ -28,6 +28,11 @@ the generated `.spec` is reduced to the columns Speculate uses, and the
 resulting Sirocco spectrum is compared with the observation and emulator
 posterior-mean model.
 
+When the selected benchmark flux scale is `continuum-normalised`, Tier 3
+fixes backend `log_scale = 0` (Distance = 100 pc).  Continuum normalisation
+removes the absolute flux scale, so Tier 3 treats those fits as shape-based
+rather than as distance measurements.
+
 Before Tier 3 runs, the Benchmark Viewer checks for the required Sirocco
 commands. Tier 3 fails immediately if `sirocco`, `Setup_Sirocco_Dir`, or
 `mpirun` (when more than one CPU is selected) is unavailable, or if the

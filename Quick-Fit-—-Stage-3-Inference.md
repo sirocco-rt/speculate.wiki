@@ -27,6 +27,7 @@ When a model is loaded, it reconstructs the full emulator pipeline from the self
 - **NN models:** PyTorch `QuickFitNN` instances are rebuilt from the saved state dicts and architecture configs.
 - **Grid interpolation models:** `scipy.interpolate.RegularGridInterpolator` instances are reconstructed from the stored grid points and PCA weights.
 - **PCA data:** Eigenspectra, mean, std, and wavelength array are loaded for spectrum reconstruction.
+- **Distance metadata:** Stores per-spectrum normalisation factors so 100 pc can be used as the reference flux scale during inference.
 - **Scalers:** Input and output normalisation parameters are restored.
 
 An info callout displays the model type, number of ensemble members, parameter count, flux scale, and wavelength range.
@@ -88,12 +89,14 @@ Default bounds come from the training grid's parameter extremes.
 | Parameter | Symbol | Default | Range | Description |
 |-----------|--------|---------|-------|-------------|
 | **Av** | $A_V$ | 0.0 | 0 – 2 | Dust extinction in magnitudes.  Applied via `fitzpatrick99` if the `extinction` package is installed; otherwise skipped |
-| **log_scale** | $\ln\Omega$ | auto-centred | $\pm 5$ around auto | Log flux scaling factor to match observation amplitude.  Auto-centred from the ratio of observation to emulator midpoint flux (computed in linear space even for log-scale emulators) |
+| **Distance (pc)** | $d$ | 100 pc | 90 – 110 pc | Distance prior wrapper for the backend flux scale, using 100 pc as the reference distance. Fixed by default for continuum-normalised fits |
 | **cheb_1** | $c_1$ | 0.0 (fixed) | −0.5 – 0.5 | First-order Chebyshev polynomial coefficient for a multiplicative continuum correction |
 
 Unlike the full [[Inference Tool]], Quick Fit does **not** include GP covariance parameters (`log_amp`, `log_ls`).  The nuisance parameter set is intentionally minimal.
 
 > **Tip:** `cheb_1` is fixed by default.  Enable it only if the observation has a residual tilt not captured by the flux transform.
+
+> **Continuum-normalised fits:** Distance is fixed at 100 pc by default because the continuum transform removes the absolute flux scale needed for a physical distance estimate.  The resulting fit should be interpreted as shape-based.
 
 ---
 
@@ -110,13 +113,14 @@ The model spectrum is generated as:
 1. **Normalise** input parameters using the stored min-max scaler.
 2. **Predict** PCA weights via the NN ensemble mean (or grid interpolation).
 3. **Reconstruct** flux: $f = \mathbf{w} \cdot (\mathbf{E} \odot \sigma_f) + \mu_f$
-4. **Convert to linear** — if the emulator was trained in log space, convert $f \to 10^{f}$ so that nuisance transforms are applied in linear flux space.
-5. **Apply extinction** (Av) if non-zero.
-6. **Apply Chebyshev correction** (cheb_1) if non-zero.
-7. **Apply flux scaling** ($e^{\ln\Omega}$).
-8. **Convert back** — if in log mode, convert back to $\log_{10}$ for comparison.
-9. **Interpolate** the model onto the observation’s wavelength grid.
-10. **Compute** $\chi^2$ against the observation.
+4. **Restore normalisation** from the saved per-spectrum normalisation factor, when present.
+5. **Convert to linear** — if the emulator was trained in log space, convert $f \to 10^{f}$ so that nuisance transforms are applied in linear flux space.
+6. **Apply extinction** (Av) if non-zero.
+7. **Apply Chebyshev correction** (cheb_1) if non-zero.
+8. **Apply distance scaling** with `log_scale = 2 ln(100 pc / distance)`. For continuum-normalised fits, Distance is fixed at 100 pc by default, so this scale is neutral.
+9. **Convert back** — if in log mode, convert back to $\log_{10}$ for comparison.
+10. **Interpolate** the model onto the observation’s wavelength grid.
+11. **Compute** $\chi^2$ against the observation.
 
 > **Note:** Steps 4 and 8 ensure that nuisance parameters (extinction, scaling, Chebyshev tilt) are always applied multiplicatively in linear flux space, even when the emulator outputs $\log_{10}(f)$.  This avoids the mathematically incorrect application of multiplicative corrections in logarithmic space.
 

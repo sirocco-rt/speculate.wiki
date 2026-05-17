@@ -22,6 +22,10 @@ confirm that the rest of the inference workflow — priors, MLE search,
 MCMC sampler — actually delivers calibrated posteriors at
 training-equivalent resolution.
 
+Tier 2 synthetic spectra use the emulator's 100 pc reference normalisation.
+Distance is therefore fixed at exactly 100 pc for both MLE and MCMC, which
+corresponds to backend `log_scale = 0` with `SpectrumModel(norm=True)`.
+
 ## Current Metrics
 
 | Metric | Scope | Description |

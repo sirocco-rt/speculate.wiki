@@ -60,8 +60,8 @@ Stage 3 translates the Stage 2 UI state into a `SpectrumModel` plus a dictionary
 |---------------|------------------------|
 | Free grid parameter | Uniform between Stage 2 min and max |
 | Free `Av` | Uniform |
-| Free `log_scale` | Uniform, with an initial auto-bootstrap from one model evaluation |
-| Free `log_amp` | Normal, using the Stage 2 centre and a width derived from the UI range |
+| Free Distance | Normal in backend `log_scale`, converted from the Stage 2 distance centre and uncertainty |
+| Free `log_amp` | Normal, centred on the observational variance with a width derived from the UI range |
 | Free `log_ls` | Uniform |
 | Free `cheb_1` | Uniform |
 | Fixed parameter | Set directly on the model and removed from optimisation |
@@ -77,7 +77,8 @@ Stage 3 derives a bounded search region from the active priors, then builds star
 - Grid-parameter proposals outside the emulator training bounds are assigned a large penalty before the expensive likelihood evaluation.
 - The first starting point comes from the current model vector.
 - Additional restart starting points are drawn uniformly inside the derived bounds.
-- `log_scale` is bootstrapped at the starting point whenever it is free.
+- Distance is converted to backend `log_scale` before model construction; no observation-to-model flux-ratio bootstrap is applied.
+- GP covariance hyperparameters are free by default. `log_amp` starts from the observational variance rather than midpoint model residuals, and its prior width controls how much extra model discrepancy the optimizer can learn.
 - The notebook keeps the best result across all restarts.
 
 ### Nelder-Mead
@@ -124,5 +125,5 @@ Stage 3 currently produces:
 | NLL barely changes | Priors are too broad or the optimiser is exploring a flat region | Tighten priors in Stage 2 or reduce free nuisance parameters |
 | Restarts land on very different minima | The surface is probably multi-modal | Prefer CMA-ES and compare the resulting fits carefully |
 | Optimisation is slow | Too many free parameters or a difficult search surface | Freeze weakly constrained parameters or try L-BFGS-B on a smoother setup |
-| `log_scale (auto)` appears in the results | `log_scale` was bootstrapped but not optimised as a free parameter | Leave it free in Stage 2 if you want it sampled by the optimiser |
+| The MLE button asks you to confirm Distance | Stage 2 still has an unacknowledged distance prior | Enter the target distance and uncertainty, then tick the confirmation checkbox |
 | `ImportError: cma` | CMA-ES package not installed | `pip install cma` |

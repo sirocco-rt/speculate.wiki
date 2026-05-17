@@ -11,16 +11,19 @@ Decide which parameters are free, which are fixed, and what prior each free para
 Stage 2 builds the prior dictionary that Stages 3 and 4 use. Grid
 parameters inherit default bounds from the loaded emulator's training
 range (`emu.min_params`, `emu.max_params`); nuisance parameters use
-observation-derived defaults that are recomputed each time the
-wavelength window or flux scale changes. Any parameter can be frozen at
+observation-aware defaults that are recomputed each time the wavelength
+window or flux scale changes. Any parameter can be frozen at
 a chosen value, in which case it is held constant through both MLE and
 MCMC. The page also includes a **Parameter Playground** for visually
 sanity-checking the model before committing to prior bounds.
 
 Five nuisance parameters are exposed: extinction `Av`, an overall
-log-flux scaling `log_scale`, a first-order Chebyshev continuum tilt
+distance/solid-angle scale shown as **Distance (pc)**, a first-order Chebyshev continuum tilt
 `cheb_1`, and the global GP covariance hyperparameters `log_amp` and
-`log_ls`. `log_amp` uses a Normal prior; the others use Uniform priors.
+`log_ls`. Distance uses a Normal prior. The GP covariance controls are
+free by default; `log_amp` is calibrated from the observational uncertainty
+instead of midpoint model residuals, so it starts from a noise-informed scale
+without being taught to forgive a poor initial spectrum.
 
 ## Parameter Groups
 
@@ -57,15 +60,17 @@ These are not part of the emulator grid, but they are optimised alongside the gr
 | Parameter | Prior type | Current default bounds |
 |-----------|------------|------------------------|
 | **Av** | Uniform | 0.0 to 2.0 |
-| **log_scale** | Uniform | auto-centred, then ±5 around that centre |
+| **Distance (pc)** | Normal | centre 100 pc, with UI bounds shown as centre ±2σ |
 | **cheb_1** | Uniform | -0.5 to 0.5 |
-| **log_amp** | Normal | auto-centred, with UI bounds shown as centre ± 5 |
+| **log_amp** | Normal | centred on the observational variance, with UI bounds shown as centre ± 4 |
 | **log_ls** | Uniform | 1.0 to 8.0 |
 
 Notes:
 
-- `log_scale` is auto-centred from the observation-to-emulator flux ratio inside the current wavelength window.
-- `log_amp` is auto-centred from the current residual variance estimate.
+- The backend still stores the `log_scale` parameter as the natural-log flux multiplier. The UI converts the entered distance using `log_scale = 2 ln(100 pc / distance)`.
+- The Distance row must be checked deliberately before MLE when it is free. Its centre is the target distance and its -2σ/+2σ fields define the distance uncertainty.
+- For `continuum-normalised` fits, Distance is fixed at 100 pc by default because continuum normalisation removes the absolute flux scale needed for a physical distance estimate.
+- `log_amp` is auto-centred from the current observational uncertainty, not from model-data residuals, so it does not learn to forgive a poor midpoint model.
 - `cheb_1` applies a first-order Chebyshev tilt to the continuum.
 
 ## Parameter Playground
@@ -84,14 +89,15 @@ The preview uses the same wavelength window and flux-scale conventions as the re
 
 | Distribution | Used for |
 |-------------|----------|
-| **Uniform** | Grid parameters, `Av`, `log_scale`, `cheb_1`, and `log_ls` |
-| **Normal** | `log_amp` |
+| **Uniform** | Grid parameters, `Av`, `cheb_1`, and `log_ls` |
+| **Normal** | `Distance` and `log_amp` |
 | **Fixed value** | Any parameter whose **Fix** checkbox is enabled |
 
 ## Behind The Scenes
 
 - Stage 2 keeps grid-parameter bounds in emulator space so later stages pass values directly into the model.
-- `log_scale` is stored as a natural-log flux factor. In log-flux workflows it is still derived from a physical scaling factor, then applied consistently in the notebook preview and later fit stages.
+- Distance is a UI wrapper over backend `log_scale`. With `SpectrumModel(norm=True)`, 100 pc maps to `log_scale = 0`, so the emulator's stored normalisation is the reference flux scale.
+- In continuum-normalised mode, that reference is retained only as a neutral fixed scale; the fit should be interpreted as shape-based rather than as a distance measurement.
 - `log_amp` and `log_ls` control the global covariance correction used during inference rather than the emulator mean prediction itself.
 
 ## Troubleshooting
