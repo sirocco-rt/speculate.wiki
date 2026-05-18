@@ -147,5 +147,7 @@ The JSON report stores compact metrics plus references to these
 external artifacts so reports remain manageable. When reloading a report,
 the Tier 3 explorer reconstructs the corner plot, best-fit plot with the
 Sirocco overlay, PPC envelope, metric table, and posterior summary from
-those artifact paths. If the export directory has been moved or deleted,
+those artifact paths. The Sirocco overlay is resampled onto the best-fit
+data/emulator wavelength grid before plotting when the wavelength ranges
+overlap. If the export directory has been moved or deleted,
 the viewer reports the missing artifact instead of rerunning Tier 3.
