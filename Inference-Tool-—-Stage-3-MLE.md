@@ -37,6 +37,7 @@ Additional Stage 3 controls are:
 | **Max Iterations** | 10000 | Sets the iteration or evaluation budget |
 | **Restarts** | 3 | Runs the optimiser from multiple starting points and keeps the best result |
 | **Run MLE** | — | Starts the fit and stores the result for Stage 4 |
+| **Show ground-truth emulator spectrum** | off | Appears below the model-fit plot for Test Grid validation runs; toggles an emulator spectrum evaluated at the known lookup-table truth |
 
 ## Data Preparation
 
@@ -107,7 +108,8 @@ Stage 3 currently produces:
 - a best-fit parameter table, with truth deltas in validation mode
 - a global-parameter summary
 - an NLL history plot
-- a model-versus-data fit view
+- a model-versus-data fit view, with the fitted emulator legend labelled by its NLL
+- in Test Grid validation mode, an optional ground-truth emulator overlay whose legend label also reports its NLL
 - reactive state for Stage 4 MCMC
 
 ## Which Optimiser Should I Use?
