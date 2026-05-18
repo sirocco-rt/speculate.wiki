@@ -107,6 +107,7 @@ Stage 3 currently produces:
 
 - a best-fit parameter table, with truth deltas in validation mode
 - a global-parameter summary
+- an accordion table of the best fitted parameters from each MLE restart, with restarts as columns and parameters as rows
 - an NLL history plot
 - a model-versus-data fit view, with the fitted emulator legend labelled by its NLL
 - in Test Grid validation mode, an optional ground-truth emulator overlay whose legend label also reports its NLL
