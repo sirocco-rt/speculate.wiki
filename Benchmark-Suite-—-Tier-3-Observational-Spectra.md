@@ -44,6 +44,29 @@ tries to repair the process environment by using `SIROCCO`, a sibling
 When found, it adds `bin/` to `PATH` and `py_progs/` to both `PATH` and
 `PYTHONPATH` before reporting missing commands.
 
+## Interrupted Run Resume
+
+During a live Tier 3 benchmark, the Benchmark Viewer writes one checkpoint
+entry after each observation completes its emulator fit, Sirocco run, and
+artifact export. Checkpoints are stored as JSON Lines files in
+`benchmark_results/` with names like:
+
+```text
+benchmark_partial_tier3_<emulator>_<config_hash>.jsonl
+```
+
+The hash includes the emulator path, grid name, selected observations, flux
+scale, wavelength range, MLE restart count, MCMC settings, and Sirocco CPU
+count. If the browser connection or notebook session is interrupted before the
+final report is saved, rerun the same Tier 3 configuration. The viewer loads
+the matching checkpoint, verifies that each completed observation still has its
+posterior and plot-data artifacts, advances the progress bar, and skips the
+completed observation fitting and Sirocco modelling.
+
+When the full benchmark report is saved successfully, Speculate removes the
+matching partial Tier 3 checkpoint. The per-observation artifacts remain in the
+export directory referenced by the final report.
+
 ## Current Outputs
 
 | Output | Scope | Description |
@@ -101,13 +124,13 @@ before plotting or computing Sirocco χ².
 Sirocco is launched as:
 
 ```bash
-sirocco tier3_observation.pf
+sirocco -p tier3_observation.pf
 ```
 
 or, when more than one CPU is selected:
 
 ```bash
-mpirun -np <N> sirocco tier3_observation.pf
+mpirun -np <N> sirocco -p tier3_observation.pf
 ```
 
 The CPU control defaults to half of the detected system CPUs.
