@@ -19,6 +19,17 @@ The central rule is to put grid-specific facts in
 for grid classes, labels, parameter tags, default values, and inclination
 columns instead of duplicating one-off assumptions.
 
+## Using the GridMaker agent
+
+If working in VS Code with the project agents available, use the
+`speculateGridMaker` agent to help with intake and implementation. Give it the
+grid name, local/HuggingFace dataset state, parameter table, `.spec` layout,
+lookup-table columns, templates, hosted model status, and desired workflow
+scope. It should inspect the current AGN-style implementation, ask about any
+scientific or file-layout facts it cannot verify, then follow the checklist
+below. Do not let the agent guess physical conversions, run ordering, or `.pf`
+template semantics.
+
 ## Before starting
 
 Gather the facts that cannot be inferred safely from a filename:
@@ -30,8 +41,10 @@ Gather the facts that cannot be inferred safely from a filename:
 | Which `.spec` columns contain wavelength and flux? | Grid interfaces and fixed-inclination training must read the correct columns. |
 | Which inclination angles are present? | Inclination selectors and trainable inclination axes need explicit mappings. |
 | Which physical axes define `runN.spec`? | `get_flux()` must reproduce the grid's run ordering exactly. |
+| What columns and units are in the lookup table? | Inference and Tier 2 benchmark truth must convert from physical rows into emulator-space labels. |
 | Which axes are log-scaled in emulator space? | UI labels, diagnostics, lookup-table truth, and `.pf` export must use the same convention. |
 | Which Sirocco `.pf` keys do fitted parameters map to? | Tier 3 export needs physical Sirocco parameter names, not display labels. |
+| Are hosted pretrained models planned? | Model Downloader and Quick Fit need the right HuggingFace model repositories only when models exist. |
 | Does the grid need a custom input SED or template post-processing? | AGN grids, for example, generate QSOSED `.dat` and `.ls` files during export. |
 
 If any of these are uncertain, STOP and CHECK. Get an LLM to help (test)! Guessing here can produce spectra with the wrong physical interpretation.
@@ -55,7 +68,7 @@ If any of these are uncertain, STOP and CHECK. Get an LLM to help (test)! Guessi
 
 ## Implementation checklist
 
-1. Add your lightened and compress sirocco spectra to the Sirocco organisations HuggingFace Datasets, following the naming convention. The tools to aid in setting up a dataset can in `Speculate_addons/`.
+1. Add your lightened and compressed Sirocco spectra to the Sirocco organisation's HuggingFace Datasets, following the naming convention. The tools to aid in setting up a dataset are in `Speculate_addons/`.
 2. Add (Download) the raw grid under `sirocco_grids/<grid_name>/` and confirm it contains
    `run*.spec` files plus `grid_run_lookup_table.parquet`.
 3. Add or update the paired validation grid under `sirocco_grids/<test_grid_name>/`
@@ -80,7 +93,8 @@ If any of these are uncertain, STOP and CHECK. Get an LLM to help (test)! Guessi
 8. Wire the grid through `get_grid_configs()` so Training and Quick Fit selectors
    see the same class, `usecols`, default parameters, and inclination choices.
 9. Update inference and benchmark conversion paths so lookup-table rows and
-   fitted emulator values convert through shared registry helpers.
+   fitted emulator values convert through `lookup_row_to_emulator_values()` and
+   `emulator_values_to_physical()`.
 10. Add or update `.pf` template support if Tier 3 should export Sirocco input
    files. If the template contains repeated keys, such as multiple
    `Input_spectra.model_file` lines, verify every occurrence is updated.
@@ -109,6 +123,7 @@ Run focused checks before handing the change to another reviewer:
 |-------|-----------------|
 | Compile touched Python files in the project environment | Syntax errors and missing imports introduced by the new registry/interface path. |
 | Instantiate the new grid interface | Bad wavelength column, missing `run0.spec`, or broken skip-row handling. |
+| Confirm `get_grid_configs()` exposes the grid | Missing class wiring or wrong Training/Quick Fit defaults. |
 | Verify low and high grid corners | Run-order mistakes in `get_flux()`. |
 | Cross-check lookup rows against `get_flux()` | Subtle parameter-order mistakes across the whole grid. |
 | Load spectra at every supported inclination | Incorrect column mapping or stale CV-only inclination assumptions. |
