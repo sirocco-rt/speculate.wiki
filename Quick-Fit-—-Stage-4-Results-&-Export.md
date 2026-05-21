@@ -12,7 +12,9 @@ Stage 4 is the inspection and export endpoint of the Quick Fit workflow.
 It presents the convergence summary from Stage 3, an interactive
 spectrum overlay (with an ensemble envelope when applicable), the
 normalised residual scatter, and a parameter table that includes the
-±1σ ensemble spread for NN ensemble models. Three export buttons write
+±1σ ensemble spread for NN ensemble models. When MLE restarts are enabled,
+an additional restart table reports the best χ² and parameter values found by
+each restart attempt. Three export buttons write
 into `exports/`: a CSV of best-fit values plus ensemble σ, a JSON
 summary including χ² and convergence flag, and a Sirocco `.pf`
 template suitable for a follow-up Sirocco run.
@@ -85,6 +87,8 @@ The parameter table currently shows:
 | **Parameter** | Human-readable name |
 | **Best Fit** | Value at the chi-squared minimum |
 | **±1σ (Ensemble)** | Standard deviation of the re-fit best values across individual ensemble members when available |
+| **Ground Truth** | Test-grid lookup-table value, shown only for validation spectra |
+| **Δ** | Best Fit minus Ground Truth, shown only for validation spectra |
 
 Rows show `—` for the ensemble column when:
 
@@ -93,6 +97,10 @@ Rows show `—` for the ensemble column when:
 - there is only one fitted model to compare
 
 This spread is not a posterior uncertainty; it is only an ensemble-consistency summary.
+
+## MLE Restart Best Fits
+
+When Stage 3 runs one or more restarts, the results include an **MLE Restart Best Fits** accordion.  The first row reports the best χ² from each restart.  Subsequent rows report the fitted value of every Quick Fit parameter for each restart column, so repeated local minima or divergent restart solutions can be spotted before exporting a result.
 
 ---
 

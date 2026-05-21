@@ -29,9 +29,9 @@ The workflow is four self-contained stages:
 2. **[[Quick Fit — Stage 2 Model Training]]** — PCA-reduce the grid and
    train the chosen surrogate (with optional Optuna hyperparameter
    search for neural networks).
-3. **[[Quick Fit — Stage 3 Inference]]** — load an observation,
-   configure parameters, and run χ² MLE with CMA-ES, Nelder-Mead, or
-   L-BFGS-B.
+3. **[[Quick Fit — Stage 3 Inference]]** — load an observation or
+   test-grid validation spectrum, configure parameters, and run χ² MLE
+   with CMA-ES, Nelder-Mead, or L-BFGS-B.
 4. **[[Quick Fit — Stage 4 Results & Export]]** — review the spectrum
    overlay and residuals, then export to CSV / JSON / `.pf`.
 
