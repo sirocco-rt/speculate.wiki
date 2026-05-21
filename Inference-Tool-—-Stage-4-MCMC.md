@@ -32,6 +32,7 @@ Export Results]] stage.
 | **Steps** | 2500 | Sets the total number of MCMC steps per walker |
 | **Min Burn-in (floor)** | 500 | Sets the manual burn-in floor before autocorrelation-based adjustment |
 | **Freeze Parameters for MCMC** | off by default | Holds selected parameters at their Stage 3 best-fit values |
+| **Export to Parameter Playground** | appears after MCMC | Copies the posterior-mean parameter values into the Stage 2 Parameter Playground sliders and refreshes the displayed spectrum |
 
 ## Sampling Pipeline
 
@@ -82,6 +83,7 @@ Stage 4 currently builds:
 - **corner plots** with optional truth markers in validation mode
 - a **best-fit spectrum view** at the posterior mean
 - a **results table** with posterior mean, standard deviation, and median
+- a **See in Parameter Playground** button that loads the posterior-mean point into the Stage 2 playground sliders
 
 The notebook also reports the final burn-in used, thinning factor, effective sample count, and per-parameter autocorrelation times when available.
 

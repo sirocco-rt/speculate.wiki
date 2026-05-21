@@ -14,7 +14,9 @@ spectrum overlay (with an ensemble envelope when applicable), the
 normalised residual scatter, and a parameter table that includes the
 ±1σ ensemble spread for NN ensemble models. When MLE restarts are enabled,
 an additional restart table reports the best χ² and parameter values found by
-each restart attempt. Three export buttons write
+each restart attempt. A **Export to Parameter Playground** button copies the
+MLE best-fit values into the Stage 3 playground sliders so the same spectrum
+can be inspected interactively. Three export buttons write
 into `exports/`: a CSV of best-fit values plus ensemble σ, a JSON
 summary including χ² and convergence flag, and a Sirocco `.pf`
 template suitable for a follow-up Sirocco run.
@@ -37,6 +39,17 @@ The status callout currently reports:
 | **Restarts** | Number of restart attempts used in Stage 3 |
 | **Time** | Wall-clock time for the optimisation |
 | **Converged** | Whether the optimiser reported successful convergence |
+
+---
+
+## Parameter Playground Handoff
+
+Click **Export to Parameter Playground** to load the MLE best-fit physical
+parameters and nuisance parameters into the Quick Fit Parameter Playground.
+The playground sliders are reset to those fitted values and the playground
+spectrum updates through the normal notebook reactivity. This is only an
+inspection shortcut; it does not rerun the optimiser or change exported files
+until you run or export from the relevant controls.
 
 ---
 
