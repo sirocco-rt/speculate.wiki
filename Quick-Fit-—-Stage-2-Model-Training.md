@@ -20,6 +20,10 @@ is fastest of the three. Trained models are written as self-contained
 NPZ files into `Grid-Emulator_Files/` and can be reloaded by
 [[Quick Fit — Stage 3 Inference]] without re-running training.
 
+Stage 2 trains only from the selected processed regular grid. The paired
+`*_testgrid_*` datasets are not consumed by Quick Fit training; they remain
+available later as Stage 3 synthetic inputs and benchmark-style checks.
+
 ## Workflow
 
 1. **Load or build the processed grid** for the exact Stage 1 configuration.
@@ -46,10 +50,11 @@ then reduced to the configured number of components. The selected parameter coor
 
 ### Current Search And Default Behaviour
 
-- The validation split is a fixed **90/10 random split** with seed 42.
-- Early stopping uses a patience of **50 epochs**.
+- A single NN trains on the full processed regular grid and reports a training-loss curve only.
+- Ensemble members each use their own **90/10 random train/validation split** and random seed.
+- Early stopping uses a patience of **50 epochs** on validation loss when a validation split exists, and on training loss for full-grid single-NN training.
 - Max epochs come from the Stage 2 training control.
-- If **Optuna Search** is enabled, the notebook runs **30 trials**.
+- If **Optuna Search** is enabled, the notebook runs **30 trials** on an internal 90/10 split to choose one NN architecture and hyperparameter recipe. Optuna does **not** search an ensemble objective. Instead, the selected recipe is passed to the final training path: one full-grid single NN if **Ensemble** is off, or a final three-member ensemble if **Ensemble** is on, with each member using its own 90/10 split and seed.
 - If Optuna is disabled, the notebook uses a fixed default recipe.
 
 ### Optuna Search Space
@@ -82,7 +87,7 @@ When Optuna is off, the current default neural-network recipe is:
 
 ### Ensemble Mode
 
-If **Ensemble** is enabled, Quick Fit trains **3** neural-network members with different random seeds. The members share the same architecture and preprocessing, and their spread is later used as a lightweight uncertainty estimate.
+If **Ensemble** is enabled, Quick Fit trains **3** neural-network members with different random seeds and different 90/10 train/validation splits drawn from the processed regular grid. The members share the same architecture and preprocessing, and their spread is later used as a lightweight uncertainty estimate.
 
 ## Grid-Interpolation Path
 
@@ -92,9 +97,14 @@ If **Grid Interpolation (Linear)** is selected, Quick Fit builds one `scipy.inte
 
 Stage 2 reports:
 
-- training status and live MSE traces
+R² summary rows show the mean, minimum, and Bottom 5% value. Bottom 5% is the 5th percentile of the individual component or spectrum scores in that row.
+
+- training status and live MSE traces, including validation traces only when the selected training mode has a validation split
 - PCA variance retained by the selected component count
 - per-component fit summary statistics
+- regular-grid PCA-weight R² for the trained surrogate
+- regular-grid flux R², computed by projecting the true and predicted regular-grid PCA weights back into the trained PCA reconstruction space and scoring each spectrum along wavelength
+- test-grid flux R² when the paired local `*_testgrid_*` spectra and lookup table are available; this compares each test-grid spectrum with the emulator prediction at the lookup-table ground-truth parameters using the same flux preprocessing as training
 - the chosen hyperparameters when Optuna is enabled
 
 ## Model Files

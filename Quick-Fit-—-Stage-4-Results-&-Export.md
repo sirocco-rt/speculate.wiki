@@ -100,8 +100,8 @@ The parameter table currently shows:
 | **Parameter** | Human-readable name |
 | **Best Fit** | Value at the chi-squared minimum |
 | **±1σ (Ensemble)** | Standard deviation of the re-fit best values across individual ensemble members when available |
-| **Ground Truth** | Test-grid lookup-table value, shown only for validation spectra |
-| **Δ** | Best Fit minus Ground Truth, shown only for validation spectra |
+| **Ground Truth** | Test-grid lookup-table value, shown only for test-grid spectra |
+| **Δ** | Best Fit minus Ground Truth, shown only for test-grid spectra |
 
 Rows show `—` for the ensemble column when:
 

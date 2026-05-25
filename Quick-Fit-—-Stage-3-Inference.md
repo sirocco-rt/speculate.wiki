@@ -8,7 +8,7 @@ Load a trained Quick Fit model, configure parameters, and run chi-squared MLE.
 
 ## Overview
 
-Stage 3 performs Maximum Likelihood Estimation using a trained Quick Fit model (exported in Stage 2) and either an observational spectrum or a paired test-grid validation spectrum.  It mirrors parts of the [[Inference Tool]]'s MLE stage but uses a simpler chi-squared cost function — there is no GP residual correction.
+Stage 3 performs Maximum Likelihood Estimation using a trained Quick Fit model (exported in Stage 2) and either an observational spectrum or a paired test-grid spectrum.  It mirrors parts of the [[Inference Tool]]'s MLE stage but uses a simpler chi-squared cost function — there is no GP residual correction.
 
 ---
 
@@ -43,9 +43,7 @@ The **Data Source** dropdown selects between two spectrum sources:
 | Source | What Quick Fit loads |
 |--------|----------------------|
 | **Observation File** | A local or uploaded table from `observation_files/` |
-| **Test Grid (Validation)** | A synthetic Sirocco spectrum from the validation grid paired with the loaded Quick Fit model |
-
-Test-grid spectra are used in the training of neural network emulators. As a result, performance here can be more optimistic than for an unknown observation.
+| **Test Grid** | A synthetic Sirocco spectrum from the paired `*_testgrid_*` dataset for the loaded Quick Fit model |
 
 ---
 
@@ -65,7 +63,7 @@ You can also upload a CSV file directly into the notebook.
 
 ## Test Grid Input
 
-When **Test Grid (Validation)** is selected, Quick Fit uses the loaded model's `grid_name` metadata to find the paired validation grid from the shared grid registry.  For example, a model trained on `speculate_cv_no-bl_grid_v87f` maps to `speculate_cv_no-bl_testgrid_v87f`.
+When **Test Grid** is selected, Quick Fit uses the loaded model's `grid_name` metadata to find the paired `*_testgrid_*` dataset from the shared grid registry.  For example, a model trained on `speculate_cv_no-bl_grid_v87f` maps to `speculate_cv_no-bl_testgrid_v87f`.
 
 Quick Fit then builds the selectable run list from `grid_run_lookup_table.parquet`:
 
@@ -73,7 +71,7 @@ Quick Fit then builds the selectable run list from `grid_run_lookup_table.parque
 - If the lookup table is missing, Quick Fit downloads it from the corresponding HuggingFace dataset repository under `sirocco-rt/<test_grid_name>`.
 - When a selected run file is not present locally, Quick Fit downloads only that spectrum from the same HuggingFace dataset, preferring `runN.spec.xz` and falling back to `runN.spec`.
 
-The run selector chooses the validation spectrum, and the inclination selector chooses the `.spec` flux column using the grid registry's inclination mapping.  The loaded test-grid spectrum is converted into the same internal dataframe shape as an observation, with wavelength, flux, synthetic Sirocco uncertainty, continuum, and `sigma_source = synthetic_sirocco_continuum`.
+The run selector chooses the test-grid spectrum, and the inclination selector chooses the `.spec` flux column using the grid registry's inclination mapping.  The loaded test-grid spectrum is converted into the same internal dataframe shape as an observation, with wavelength, flux, synthetic Sirocco uncertainty, continuum, and `sigma_source = synthetic_sirocco_continuum`.
 
 The loaded-spectrum callout reports the selected run, inclination, point count, and the lookup-table ground truth values in emulator space.  Because these spectra are generated directly by Sirocco, Quick Fit fixes **Av = 0** and **Distance = 100 pc** by default in the parameter configuration when a test-grid spectrum is active.
 

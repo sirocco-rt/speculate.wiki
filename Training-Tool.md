@@ -96,15 +96,49 @@ emulator can be extended without recomputing the PCA basis.
   is present under `sirocco_grids/`; otherwise the first available grid
   is selected.
 
-In the per-component path the GP objective is the summed negative log-likelihood of the PCA weights,
+In the per-component path the minimized GP objective is the summed negative
+log-likelihood of the PCA weights, up to the additive Gaussian normalization
+constant omitted by the implementation,
 
 $$
-L = \sum_k \tfrac{1}{2}\!\left(\log \det V_{11,k} + w_k^\top V_{11,k}^{-1} w_k\right),
+\mathcal{L}_{\mathrm{NLL}} = \sum_k \frac{1}{2}\left(\log \det V_{11,k} + w_k^\top V_{11,k}^{-1} w_k\right),
 $$
 
 where each $V_{11,k}$ combines the kernel matrix, optional `iPhiPhi / λ_ξ`
 regularisation, and variance-scaled jitter. Strict-weight mode removes
 the `λ_ξ` term.
+
+For a single PCA component in the non-strict block-diagonal path, the matrix
+used in that objective is
+
+$$
+V_{11,k} = K_k(X, X) + \left(\frac{d_k}{\lambda_\xi} + \epsilon_k\right)I,
+$$
+
+where $K_k(X, X)$ is the GP kernel matrix for component $k$,
+$d_k = [ (\Phi\Phi^\top)^{-1} ]_{kk}$ is the component's diagonal PCA-basis
+term, and $\epsilon_k$ is the small variance-scaled jitter used for numerical
+stability. In strict-weight mode this becomes
+
+$$
+V_{11,k}^{\mathrm{strict}} = K_k(X, X) + \epsilon_k I,
+$$
+
+so `lambda_xi` is not part of the fitted covariance in that mode.
+
+The live loss curve and saved `loss_history` use optimizer evaluations. In
+joint training these are total negative log-likelihood values; in
+per-component training they are component-local objective values because each
+PCA-weight GP is optimized separately. Smaller values are better within the
+quantity being optimized. When the final emulator summary can use a
+materialized `V11`, it reports the final total NLL for the complete emulator.
+The reported log-likelihood is the same total objective with the opposite sign,
+so it will often appear as a large negative number.
+
+When continuing training from an existing emulator, the current
+per-component and strict-weight controls in the notebook override the training
+flags saved in the NPZ. The saved kernel still takes precedence over the kernel
+dropdown, because changing kernels requires rebuilding the emulator state.
 
 ## Outputs
 
