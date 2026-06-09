@@ -38,7 +38,7 @@ neural-network path.
 | **Parameter multiselect** | Chooses which grid axes are used as model inputs |
 | **Min / Max Wavelength** | Restricts the spectral window used in PCA and training |
 | **Flux Scale** | Chooses `linear`, `log`, or `continuum-normalised` preprocessing |
-| **Smooth Spectra (Boxcar=5)** | Applies a 5-pixel boxcar smoothing pass before PCA |
+| **Smooth Spectra (Gaussian σ=10)** | Applies a Gaussian smoothing pass with `σ = 10` before PCA |
 | **PCA Components** | Sets the retained PCA dimension |
 | **Test PCA Reconstruction** | Runs the current configuration through the PCA test path |
 | **Model Type** | Switches between **Neural Network** and **Grid Interpolation (Linear)** |

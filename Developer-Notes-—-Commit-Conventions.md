@@ -92,6 +92,7 @@ dev branch                          main branch
     ├─ feat: add new feature             │
     ├─ fix: bug fix          ──PR──►     ├─ merge commit
     │                                    │   → semantic-release runs
+    │                                    │   → CITATION.cff metadata synced
     │                                    │   → v0.2.0 tag created
     │                                    │   → GitHub Release published
     │                                    │   → HuggingFace Space synced
@@ -104,7 +105,10 @@ dev branch                          main branch
 | `pyproject.toml` (`project.version`) | Canonical version — updated by semantic-release |
 | `_version.py` (`__version__`) | Importable version for use in Python code |
 | `CHANGELOG.md` | Auto-generated changelog from commit messages |
+| `CITATION.cff` | Citation version and release date — updated before the release tag is created |
 | GitHub Releases | Auto-created with release notes |
+
+`CITATION.cff` is included in the semantic-release commit via the configured release build command, so the Git tag points at the same source tree that users download. The file does not store the release commit SHA because a commit cannot contain its own final hash; the Git tag is the stable pointer to the exact release commit.
 
 ### Branch Strategy
 

@@ -57,7 +57,7 @@ If an imported file carries `sigma_source = synthetic_sirocco_continuum` and sti
 
 ### Drag-and-Drop Upload
 
-You can also upload a CSV file directly into the notebook.
+You can also upload a CSV file directly into the notebook. The upload area requires formatting as a CSV with `WAVELENGTH`, `FLUX`, and optional `ERROR` headers.
 
 ---
 
@@ -120,6 +120,8 @@ Default bounds come from the training grid's parameter extremes.
 | **cheb_1** | $c_1$ | 0.0 (fixed) | −0.5 – 0.5 | First-order Chebyshev polynomial coefficient for a multiplicative continuum correction |
 
 Unlike the full [[Inference Tool]], Quick Fit does **not** include GP covariance parameters (`log_amp`, `log_ls`).  The nuisance parameter set is intentionally minimal.
+
+Quick Fit requires an explicit acknowledgement if **Distance (pc)** is left free or set, before the fit starts.  This confirms that the **Value** field is the target distance and the **Min / Max** fields describe the allowed uncertainty range for the object.
 
 > **Tip:** `cheb_1` is fixed by default.  Enable it only if the observation has a residual tilt not captured by the flux transform.
 
