@@ -21,17 +21,24 @@ Explicit Tier 3 wavelength ranges must stay inside the emulator coverage;
 Speculate fails early rather than extrapolating emulator spectra beyond the
 trained wavelength grid.
 
+When **Tier 3** is selected in **Tiers to run** and one or more
+**Observations (Tier 3)** are selected, the runner shows a **Tier 3 Distance
+Priors** configurator. Each selected observation has its own **Mean (pc)**,
+**Min (pc)**, and **Max (pc)** controls. The mean sets the MLE starting
+distance and the min/max fields define the allowed distance-prior range for
+that observation. Recognised local observation files for Ix Vel, RW Sex,
+RW Tri, UX UMa, and V3885 Sgr prefill published working distances and 1-sigma
+ranges; other observations default to 100 pc with a 90 to 110 pc range.
+Speculate converts these parsec values to the backend `log_scale` parameter
+before running MLE, so the saved report records both the user-facing pc prior
+and the internal log-scale range used for the fit.
+
 Tier 3 is **not** a truth-recovery benchmark; the truth is unknown.
 Instead, it now performs a strict full-Sirocco verification step: the
 posterior-mean parameters are exported to a Sirocco `.pf`, Sirocco is run,
 the generated `.spec` is reduced to the columns Speculate uses, and the
 resulting Sirocco spectrum is compared with the observation and emulator
 posterior-mean model.
-
-When the selected benchmark flux scale is `continuum-normalised`, Tier 3
-fixes backend `log_scale = 0` (Distance = 100 pc).  Continuum normalisation
-removes the absolute flux scale, so Tier 3 treats those fits as shape-based
-rather than as distance measurements.
 
 Before Tier 3 runs, the Benchmark Viewer checks for the required Sirocco
 commands. Tier 3 fails immediately if `sirocco`, `Setup_Sirocco_Dir`, or
@@ -55,13 +62,14 @@ artifact export. Checkpoints are stored as JSON Lines files in
 benchmark_partial_tier3_<emulator>_<config_hash>.jsonl
 ```
 
-The hash includes the emulator path, grid name, selected observations, flux
-scale, wavelength range, MLE restart count, MCMC settings, and Sirocco CPU
-count. If the browser connection or notebook session is interrupted before the
-final report is saved, rerun the same Tier 3 configuration. The viewer loads
-the matching checkpoint, verifies that each completed observation still has its
-posterior and plot-data artifacts, advances the progress bar, and skips the
-completed observation fitting and Sirocco modelling.
+The hash includes the emulator path, grid name, selected observations, each
+observation's distance prior, flux scale, wavelength range, MLE restart count,
+MCMC settings, and Sirocco CPU count. If the browser connection or notebook
+session is interrupted before the final report is saved, rerun the same Tier 3
+configuration. The viewer loads the matching checkpoint, verifies that each
+completed observation still has its posterior and plot-data artifacts,
+advances the progress bar, and skips the completed observation fitting and
+Sirocco modelling.
 
 When the full benchmark report is saved successfully, Speculate removes the
 matching partial Tier 3 checkpoint. The per-observation artifacts remain in the
@@ -77,6 +85,7 @@ export directory referenced by the final report.
 | **MCMC summary** | Per observation | Posterior summary statistics returned by the Tier 3 MCMC pass |
 | **MCMC convergence flag** | Per observation | Whether the Tier 3 MCMC helper reported convergence |
 | **Exact inclination** | Per observation | Posterior-mean inclination used as the single Sirocco observer angle |
+| **Distance prior** | Per observation | User-entered mean/min/max distance in pc and the converted backend log-scale range |
 | **Artifacts** | Per observation | `.pf`, native `.spec`, reduced `.spec`, Sirocco logs, posterior samples/chains, and plot data |
 
 ## Cornerplot Data Export

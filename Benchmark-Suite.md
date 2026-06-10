@@ -40,6 +40,8 @@ quality when no ground truth exists.
 - Inspect Tier 1 reconstruction overlays and per-component diagnostics.
 - Inspect Tier 2 serialised posterior payloads when present.
 - Export MCMC cornerplot data bundles for Tier 2 spectra and Tier 3 observations.
+- Set a separate Tier 3 distance prior for each selected observation before
+  launching a live observational benchmark.
 - Resume interrupted Tier 3 live runs by skipping observations that already
   completed for the same configuration.
 - Launch new benchmark runs directly from the notebook.

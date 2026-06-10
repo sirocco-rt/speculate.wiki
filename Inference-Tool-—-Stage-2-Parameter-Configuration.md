@@ -62,7 +62,7 @@ These are not part of the emulator grid, but they are optimised alongside the gr
 | **Av** | Uniform | 0.0 to 2.0 |
 | **Distance (pc)** | Normal | centre 100 pc, with UI bounds shown as centre ±2σ |
 | **cheb_1** | Uniform | -0.5 to 0.5 |
-| **log_amp** | Normal | centred on the observational variance, with UI bounds shown as centre ± 4 |
+| **log_amp** | Normal | centred on the observational variance, with UI bounds shown as centre ± 5 by default |
 | **log_ls** | Uniform | 1.0 to 8.0 |
 
 Notes:
@@ -70,7 +70,7 @@ Notes:
 - The backend still stores the `log_scale` parameter as the natural-log flux multiplier. The UI converts the entered distance using `log_scale = 2 ln(100 pc / distance)`.
 - The Distance row must be checked deliberately before MLE when it is free. Its centre is the target distance and its -2σ/+2σ fields define the distance uncertainty.
 - For `continuum-normalised` fits, Distance is fixed at 100 pc by default because continuum normalisation removes the absolute flux scale needed for a physical distance estimate.
-- `log_amp` is auto-centred from the current observational uncertainty, not from model-data residuals, so it does not learn to forgive a poor midpoint model.
+- `log_amp` is auto-centred from the current observational uncertainty, not from model-data residuals, so it does not learn to forgive a poor midpoint model. Stage 3 applies the same conservative optimiser guard used by Tier 2 benchmarks, limiting free `global_cov:log_amp` to the noise-derived centre -8/+4 during MLE.
 - `cheb_1` applies a first-order Chebyshev tilt to the continuum.
 
 ## Parameter Playground
@@ -84,6 +84,8 @@ It lets you:
 - inspect how extinction, scaling, continuum tilt, and GP settings change the preview
 
 The preview uses the same wavelength window and flux-scale conventions as the rest of the inference notebook.
+
+When Stage 1 is using **Test Grid (Validation)** data, the ground-truth callout includes an **Export ground truth to parameter playground** button.  This seeds the physical parameter sliders from the lookup-table truth and sets the synthetic nuisance defaults to `Av = 0`, `Distance = 100 pc`, and `cheb_1 = 0`; GP controls keep their usual uncertainty-driven defaults.
 
 ## Prior Types
 

@@ -75,6 +75,8 @@ The run selector chooses the test-grid spectrum, and the inclination selector ch
 
 The loaded-spectrum callout reports the selected run, inclination, point count, and the lookup-table ground truth values in emulator space.  Because these spectra are generated directly by Sirocco, Quick Fit fixes **Av = 0** and **Distance = 100 pc** by default in the parameter configuration when a test-grid spectrum is active.
 
+The same callout includes an **Export ground truth to parameter playground** button.  Clicking it seeds the playground's physical sliders from the lookup-table truth and sets the synthetic nuisance defaults to **Av = 0**, **Distance = 100 pc**, and **cheb_1 = 0**.
+
 ### Wavelength Range
 
 A range slider restricts the fitting window within the model's valid wavelength range.  Only data within this window is used for the chi-squared calculation.

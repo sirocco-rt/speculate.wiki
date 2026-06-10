@@ -26,6 +26,10 @@ Tier 2 synthetic spectra use the emulator's 100 pc reference normalisation.
 Distance is therefore fixed at exactly 100 pc for both MLE and MCMC, which
 corresponds to backend `log_scale = 0` with `SpectrumModel(norm=True)`.
 
+The Tier 2 GP covariance amplitude is centred from the propagated
+observational uncertainty on the emulator flux scale. The MLE optimiser also uses a conservative
+upper bound on `global_cov:log_amp` relative to that uncertainty-derived centre.
+
 ## Current Metrics
 
 | Metric | Scope | Description |
@@ -57,6 +61,12 @@ Tier 2 reports currently carry:
 - failure counts and a `failure_log` with the failed stage, error message, and traceback
 - convergence counts
 - serialised posterior payloads when the report is saved with them included, including samples, labels, summaries, full chains, MLE fit spectra, MCMC posterior-mean spectra, and likelihood diagnostics when available
+
+The likelihood diagnostics include `gp_covariance_warning` and a nested
+`global_covariance_diagnostics` object. The warning is raised when the fitted
+GP variance is more than ten times the residual variance, or when `log_ls` sits
+on the upper edge of its prior range. These flags identify fits where the GP
+covariance may be explaining away a poor spectrum match.
 
 ## Spectrum Fit Plots
 

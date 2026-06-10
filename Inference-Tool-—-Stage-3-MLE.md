@@ -80,7 +80,8 @@ Stage 3 derives a bounded search region from the active priors, then builds star
 - The first starting point comes from the current model vector.
 - Additional restart starting points are drawn uniformly inside the derived bounds.
 - Distance is converted to backend `log_scale` before model construction; no observation-to-model flux-ratio bootstrap is applied.
-- GP covariance hyperparameters are free by default. `log_amp` starts from the observational variance rather than midpoint model residuals, and its prior width controls how much extra model discrepancy the optimizer can learn.
+- GP covariance hyperparameters are free by default. `log_amp` starts from the observational variance rather than midpoint model residuals. During MLE, the optimiser uses the shared GP guard also used by Tier 2: `global_cov:log_amp` is bounded to the noise-derived centre -8/+4 so the covariance cannot absorb an obviously poor fit by expanding by many orders of magnitude.
+- Stage 3 shows a GP covariance warning when the fitted GP variance is more than ten times the residual variance or when `log_ls` lands on its upper prior bound.
 - The notebook keeps the best result across all restarts.
 
 ### Nelder-Mead
