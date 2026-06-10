@@ -144,7 +144,7 @@ The model spectrum is generated as:
 1. **Normalise** input parameters using the stored min-max scaler.
 2. **Predict** PCA weights via the NN ensemble mean (or grid interpolation).
 3. **Reconstruct** flux: $f = \mathbf{w} \cdot (\mathbf{E} \odot \sigma_f) + \mu_f$
-4. **Restore normalisation** from the saved per-spectrum normalisation factor, when present.
+4. **Restore normalisation** from the saved per-spectrum normalisation factors, when present. For linear and continuum-normalised emulators the factor at off-grid parameters is interpolated in $\log_{10}$ space (geometric interpolation), because the mean flux varies by orders of magnitude across the log-spaced grid axes; interpolating it linearly systematically overshoots the continuum between grid nodes. Log-scale emulators store additive mean-log-flux offsets, which are already geometric in flux and are interpolated directly.
 5. **Convert to linear** — if the emulator was trained in log space, convert $f \to 10^{f}$ so that nuisance transforms are applied in linear flux space.
 6. **Apply extinction** (Av) if non-zero.
 7. **Apply Chebyshev correction** (cheb_1) if non-zero.

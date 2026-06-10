@@ -99,6 +99,7 @@ When Stage 1 is using **Test Grid (Validation)** data, the ground-truth callout 
 
 - Stage 2 keeps grid-parameter bounds in emulator space so later stages pass values directly into the model.
 - Distance is a UI wrapper over backend `log_scale`. With `SpectrumModel(norm=True)`, 100 pc maps to `log_scale = 0`, so the emulator's stored normalisation is the reference flux scale.
+- The emulator's stored per-spectrum normalisation factor is interpolated across parameter space when restoring the absolute flux level. For linear and continuum-normalised emulators this interpolation happens in $\log_{10}$ space (geometric interpolation), because mean fluxes span orders of magnitude along the log-spaced grid axes and linear interpolation would systematically overestimate the continuum between grid nodes. Log-scale emulators store additive mean-log-flux offsets, which are interpolated directly.
 - In continuum-normalised mode, that reference is retained only as a neutral fixed scale; the fit should be interpreted as shape-based rather than as a distance measurement.
 - `log_amp` and `log_ls` control the global covariance correction used during inference rather than the emulator mean prediction itself.
 
