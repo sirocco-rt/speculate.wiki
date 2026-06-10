@@ -49,7 +49,7 @@ emulator can be extended without recomputing the PCA basis.
 | **Inclination parameter** | Chooses one inclination treatment: a fixed observer angle or one trainable inclination axis such as sparse, mid, or full where the selected grid supports it |
 | **Min / Max Wavelength** | Restricts the spectrum before grid processing and PCA |
 | **Flux Scale** | `linear`, `log`, or `continuum-normalised` preprocessing |
-| **Smooth Spectra (Gaussian σ = 10)** | Applies a Gaussian smoothing pass with `σ = 10` before PCA |
+| **Smooth Spectra (Gaussian σ = 2)** | Applies a Gaussian smoothing pass with `σ = 2` pixels before PCA |
 | **PCA Components** | Sets the retained PCA dimension |
 | **Test PCA Reconstruction** | Builds the processed grid (if needed) and runs `Emulator.test_pca(...)` for diagnostics |
 

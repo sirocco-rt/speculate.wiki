@@ -46,7 +46,7 @@ the grid. For a summary of the supported datasets, see
 | **Inclination Angle** | Selects which inclination column to read from the `.spec` file |
 | **Wavelength Range** | Crops the plotted spectrum (the outermost 10 Å of the raw range are excluded by default) |
 | **Flux Scale** | Toggles between `linear`, `log`, and `continuum-normalised`|
-| **Display toggles** | Show or hide the current spectrum, pinned spectra, observation overlay, grid lines, Gaussian smoothing (`σ = 10`), and dimensionless mode |
+| **Display toggles** | Show or hide the current spectrum, pinned spectra, observation overlay, grid lines, Gaussian smoothing (`σ = 2`), and dimensionless mode |
 | **Pin Grid Spectrum / Clear All** | Adds `(run, inclination)` to the comparison set, or empties it |
 | **Observation upload / selector** | Loads, replaces, or removes a CSV from `observation_files/` |
 
@@ -63,7 +63,7 @@ the grid. For a summary of the supported datasets, see
 - **Dimensionless Data** rescales each plotted trace by its own mean and
   recenters it. It is intended for shape-only comparisons; absolute flux
   values are no longer meaningful in that view.
-- The optional smoothing toggles a Gaussian filter (`σ = 10`) similar to the training workflows so the previewed spectra match the smoothed training inputs.
+- The optional smoothing toggles a Gaussian filter (`σ = 2`) similar to the training workflows so the previewed spectra match the smoothed training inputs.
 
 ## Outputs
 

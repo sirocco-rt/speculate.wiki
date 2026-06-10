@@ -28,7 +28,8 @@ corresponds to backend `log_scale = 0` with `SpectrumModel(norm=True)`.
 
 The Tier 2 GP covariance amplitude is centred from the propagated
 observational uncertainty on the emulator flux scale. The MLE optimiser also uses a conservative
-upper bound on `global_cov:log_amp` relative to that uncertainty-derived centre.
+upper bound on `global_cov:log_amp` relative to that uncertainty-derived centre
+(+1.6 prior sigmas above the centre, i.e. +4 at the default prior width).
 
 ## Current Metrics
 
@@ -64,9 +65,10 @@ Tier 2 reports currently carry:
 
 The likelihood diagnostics include `gp_covariance_warning` and a nested
 `global_covariance_diagnostics` object. The warning is raised when the fitted
-GP variance is more than ten times the residual variance, or when `log_ls` sits
-on the upper edge of its prior range. These flags identify fits where the GP
-covariance may be explaining away a poor spectrum match.
+GP variance is more than ten times the residual variance, when `log_amp` is
+pinned against its upper optimizer bound (`log_amp_at_upper_bound`), or when
+`log_ls` sits on the upper edge of its prior range. These flags identify fits
+where the GP covariance may be explaining away a poor spectrum match.
 
 ## Spectrum Fit Plots
 

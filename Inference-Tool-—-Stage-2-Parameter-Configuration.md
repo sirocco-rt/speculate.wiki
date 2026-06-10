@@ -70,7 +70,7 @@ Notes:
 - The backend still stores the `log_scale` parameter as the natural-log flux multiplier. The UI converts the entered distance using `log_scale = 2 ln(100 pc / distance)`.
 - The Distance row must be checked deliberately before MLE when it is free. Its centre is the target distance and its -2σ/+2σ fields define the distance uncertainty.
 - For `continuum-normalised` fits, Distance is fixed at 100 pc by default because continuum normalisation removes the absolute flux scale needed for a physical distance estimate.
-- `log_amp` is auto-centred from the current observational uncertainty, not from model-data residuals, so it does not learn to forgive a poor midpoint model. Stage 3 applies the same conservative optimiser guard used by Tier 2 benchmarks, limiting free `global_cov:log_amp` to the noise-derived centre -8/+4 during MLE.
+- `log_amp` is auto-centred from the current observational uncertainty, not from model-data residuals, so it does not learn to forgive a poor midpoint model. Stage 3 applies the same conservative optimiser guard used by Tier 2 benchmarks: free `global_cov:log_amp` is hard-bounded to centre −3.2σ / +1.6σ, where σ is the prior width set by the ±2σ fields (−8/+4 at the default σ = 2.5). Widening or narrowing the prior range moves the hard bounds with it.
 - `cheb_1` applies a first-order Chebyshev tilt to the continuum.
 
 ## Parameter Playground

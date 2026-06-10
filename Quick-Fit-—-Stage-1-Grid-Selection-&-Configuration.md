@@ -17,7 +17,7 @@ local training controls are hidden there.
 If training locally, this stage also fixes every preprocessing decision
 that propagates through the rest of the workflow: which grid axes are
 emulator inputs, the wavelength window, the flux scaling, optional
-boxcar smoothing, the PCA dimension, the surrogate type (neural network
+Gaussian smoothing, the PCA dimension, the surrogate type (neural network
 or linear grid interpolation), and ensemble / Optuna toggles for the
 neural-network path.
 
@@ -38,7 +38,7 @@ neural-network path.
 | **Parameter multiselect** | Chooses which grid axes are used as model inputs |
 | **Min / Max Wavelength** | Restricts the spectral window used in PCA and training |
 | **Flux Scale** | Chooses `linear`, `log`, or `continuum-normalised` preprocessing |
-| **Smooth Spectra (Gaussian σ=10)** | Applies a Gaussian smoothing pass with `σ = 10` before PCA |
+| **Smooth Spectra (Gaussian σ=2)** | Applies a Gaussian smoothing pass with `σ = 2` pixels before PCA |
 | **PCA Components** | Sets the retained PCA dimension |
 | **Test PCA Reconstruction** | Runs the current configuration through the PCA test path |
 | **Model Type** | Switches between **Neural Network** and **Grid Interpolation (Linear)** |
