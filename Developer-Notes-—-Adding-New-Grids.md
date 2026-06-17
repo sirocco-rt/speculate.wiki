@@ -66,6 +66,43 @@ If any of these are uncertain, STOP and CHECK. Get an LLM to help (test)! Guessi
 | `speculate.wiki/` | User-facing grid notes and developer documentation. |
 
 
+## Preparing hosted raw-grid datasets
+
+Before uploading a new raw grid to the Sirocco HuggingFace Datasets
+organisation, reduce the native Sirocco `.spec` files to the columns Speculate
+actually reads and then compress the reduced files. This keeps hosted datasets
+small while preserving the wavelength/flux columns needed by Training, Quick
+Fit, Inference, Grid Inspector, and the Model Downloader.
+
+The helper scripts live in `Speculate_addons/`:
+
+| Script | Purpose | Default output |
+|--------|---------|----------------|
+| `lighten_spec_files.py` | Removes diagnostic columns such as `Created`, `Emitted`, `Disk`, `Wind`, and scattering counters when present. | A sibling `<grid>_reduced/` directory containing reduced `run*.spec` files. |
+| `compress_grid.py` | Compresses reduced `.spec` files with LZMA/XZ, or decompresses hosted `.spec.xz` files for local use. | A sibling `<grid>_xz/` directory containing `run*.spec.xz` files. |
+| `convert_logfile_to_parquet.py` | Converts `Grid_runs_logfile.txt` generated when using the `dynamic_grid.py` script (example in `Speculate_addons/dynamic_grid_example.py`) into the lookup table used by hosted previews, inference truth, and Tier 2 benchmarks. | `grid_run_lookup_table.parquet`. |
+
+Typical preparation flow:
+
+```bash
+python lighten_spec_files.py reduce <raw_grid_dir>
+python compress_grid.py compress <raw_grid_dir_reduced>
+cd <raw_grid_dir_reduced_xz>
+python convert_logfile_to_parquet.py
+```
+
+Upload the compressed `run*.spec.xz` files, not the uncompressed native Sirocco
+outputs, together with `grid_run_lookup_table.parquet` from the raw grid
+directory and any required auxiliary files or README metadata. The Model
+Downloader expects hosted spectra to be available as `.spec.xz` archives and
+decompresses them into local `sirocco_grids/<grid_name>/run*.spec` files.
+
+Before publishing, spot-check at least one compressed file by decompressing it
+and confirming that the registry `usecols` still point to the intended
+wavelength and flux columns. Also verify that the lookup table's `Run Number`
+values match the `runN.spec.xz` filenames exactly; downstream validation assumes
+that mapping is deterministic.
+
 ## Implementation checklist
 
 1. Add your lightened and compressed Sirocco spectra to the Sirocco organisation's HuggingFace Datasets, following the naming convention. The tools to aid in setting up a dataset are in `Speculate_addons/`.
