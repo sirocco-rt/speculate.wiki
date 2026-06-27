@@ -9,7 +9,8 @@ Measure observational goodness-of-fit and posterior-predictive coverage when no 
 ## Overview
 
 Tier 3 is the realistic-data check. It reads each observation from CSV,
-trims it to the selected emulator's wavelength coverage, builds a continuum-based
+trims it to the **Tier 3 Fitting Wavelength Range (Å)** selected in the runner,
+builds a continuum-based
 uncertainty when the file lacks an `error` column, and runs the same
 MLE-plus-MCMC pipeline used by the [[Inference Tool]]. The MLE stage uses
 five restarts by default before the MCMC pass explores the posterior with
@@ -17,9 +18,22 @@ five restarts by default before the MCMC pass explores the posterior with
 shares the **MLE restarts (Tier 2/3)** and **MCMC steps (Tier 2/3)** controls
 between Tier 2 and Tier 3; Tier 3 keeps the inference-style 64-walker and
 500-burn-in defaults fixed.
-Explicit Tier 3 wavelength ranges must stay inside the emulator coverage;
-Speculate fails early rather than extrapolating emulator spectra beyond the
-trained wavelength grid.
+
+Because Tier 3 fits real observations, every nuisance parameter carries physical
+information. Following the migration to including nuisance parameters in
+inference, the Tier 3 MCMC samples **all** nuisance parameters — extinction
+(`Av`), distance (`log_scale`, under its distance prior), continuum tilt
+(`cheb:1`), and the GP covariance terms — rather than freezing them at their MLE
+values. Expect Tier 3 MCMC runs to explore a higher-dimensional posterior than
+before this change.
+The runner's **Tier 3 Fitting Wavelength Range (Å)** slider defaults to the
+selected emulator's full wavelength coverage, so by default Tier 3 fits over
+everything the emulator was trained on. Narrowing the slider restricts the
+whole pipeline — the observation, the MLE/MCMC fit, and the verification
+Sirocco simulation are all evaluated only over the chosen sub-range. The slider
+bounds are read from the emulator's stored wavelength grid, and the requested
+window is clamped to that coverage: Tier 3 fails early rather than
+extrapolating emulator spectra beyond the trained wavelength grid.
 
 When **Tier 3** is selected in **Tiers to run** and one or more
 **Observations (Tier 3)** are selected, the runner shows a **Tier 3 Distance
@@ -87,6 +101,15 @@ export directory referenced by the final report.
 | **Exact inclination** | Per observation | Posterior-mean inclination used as the single Sirocco observer angle |
 | **Distance prior** | Per observation | User-entered mean/min/max distance in pc and the converted backend log-scale range |
 | **Artifacts** | Per observation | `.pf`, native `.spec`, reduced `.spec`, Sirocco logs, posterior samples/chains, and plot data |
+
+## Corner Plot Views
+
+When a nuisance term was varied, the per-observation corner plot is shown as
+two tabs: **Posterior (Auto Range)** and **Marginalised (Auto Range)**. The
+marginalised tab hides the GP covariance and Chebyshev nuisance terms
+(`cheb_1`, `GP log_amp`, `GP log_ls`) — still sampled, just not displayed — so
+the physical grid parameters plus Av and Distance are easier to read. Tier 3
+has no full-prior-range view, so only the auto-range variants are offered.
 
 ## Cornerplot Data Export
 

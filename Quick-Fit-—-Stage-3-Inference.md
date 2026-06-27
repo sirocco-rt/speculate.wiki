@@ -117,15 +117,17 @@ Default bounds come from the training grid's parameter extremes.
 
 | Parameter | Symbol | Default | Range | Description |
 |-----------|--------|---------|-------|-------------|
-| **Av** | $A_V$ | 0.0 | 0 – 2 | Dust extinction in magnitudes.  Applied via `fitzpatrick99` if the `extinction` package is installed; otherwise skipped |
-| **Distance (pc)** | $d$ | 100 pc | 90 – 110 pc | Distance prior wrapper for the backend flux scale, using 100 pc as the reference distance. Fixed by default for continuum-normalised fits |
-| **cheb_1** | $c_1$ | 0.0 (fixed) | −0.5 – 0.5 | First-order Chebyshev polynomial coefficient for a multiplicative continuum correction |
+| **Av** | $A_V$ | 0.0 | 0 – 2 | Dust extinction in magnitudes.  Applied via `fitzpatrick99` if the `extinction` package is installed; otherwise skipped.  Fixed by default for Test Grid data; free for Observation data |
+| **Distance (pc)** | $d$ | 100 pc | 90 – 110 pc | Distance prior wrapper for the backend flux scale, using 100 pc as the reference distance. Fixed by default for Test Grid data and for continuum-normalised fits; free for Observation data |
+| **cheb_1** | $c_1$ | 0.0 | −0.5 – 0.5 | First-order Chebyshev polynomial coefficient for a multiplicative continuum correction.  Free by default |
 
 Unlike the full [[Inference Tool]], Quick Fit does **not** include GP covariance parameters (`log_amp`, `log_ls`).  The nuisance parameter set is intentionally minimal.
 
+The default **Fix** checkboxes follow the migration to including nuisance parameters in inference: **Test Grid** spectra fix `Av` and **Distance** (synthetic spectra have no extinction and share the 100 pc reference distance) while leaving `cheb_1` free, whereas **Observation** data leaves every nuisance parameter free.
+
 Quick Fit requires an explicit acknowledgement if **Distance (pc)** is left free or set, before the fit starts.  This confirms that the **Value** field is the target distance and the **Min / Max** fields describe the allowed uncertainty range for the object.
 
-> **Tip:** `cheb_1` is fixed by default.  Enable it only if the observation has a residual tilt not captured by the flux transform.
+> **Tip:** `cheb_1` is free by default.  Fix it if the flux transform already captures the continuum and you do not want the fit to add a residual tilt.
 
 > **Continuum-normalised fits:** Distance is fixed at 100 pc by default because the continuum transform removes the absolute flux scale needed for a physical distance estimate.  The resulting fit should be interpreted as shape-based.
 

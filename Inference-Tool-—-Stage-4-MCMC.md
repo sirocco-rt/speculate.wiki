@@ -80,7 +80,12 @@ Stage 4 currently builds:
 - a **post-burn trace plot** after burn-in and thinning
 - **ArviZ summary statistics**
 - **posterior plots**
-- **corner plots** with optional truth markers in validation mode
+- **corner plots** with optional truth markers in validation mode. When prior
+  ranges and/or nuisance terms are present the corner plot is shown as tabs:
+  **Posterior (Auto Range)**, **Full Prior Range**, and **Marginalised** copies
+  of each. The marginalised tabs hide the GP covariance and Chebyshev nuisance
+  terms (still sampled, just not displayed) so the cornerplot shows only the
+  physical grid parameters plus Av and Distance.
 - a **best-fit spectrum view** at the posterior mean
 - a **results table** with posterior mean, standard deviation, and median
 - a **See in Parameter Playground** button that loads the posterior-mean point into the Stage 2 playground sliders

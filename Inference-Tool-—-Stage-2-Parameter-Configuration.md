@@ -20,10 +20,23 @@ sanity-checking the model before committing to prior bounds.
 Five nuisance parameters are exposed: extinction `Av`, an overall
 distance/solid-angle scale shown as **Distance (pc)**, a first-order Chebyshev continuum tilt
 `cheb_1`, and the global GP covariance hyperparameters `log_amp` and
-`log_ls`. Distance uses a Normal prior. The GP covariance controls are
-free by default; `log_amp` is calibrated from the observational uncertainty
-instead of midpoint model residuals, so it starts from a noise-informed scale
-without being taught to forgive a poor initial spectrum.
+`log_ls`. Distance uses a Normal prior. `log_amp` is calibrated from the
+observational uncertainty instead of midpoint model residuals, so it starts
+from a noise-informed scale without being taught to forgive a poor initial
+spectrum.
+
+The default **Fix** checkboxes depend on the Stage 1 data source, reflecting the
+migration to including nuisance parameters in inference:
+
+- **Test Grid (Validation)** data: `Av` and **Distance** default to **fixed**
+  (synthetic spectra carry no extinction and share the 100 pc reference
+  distance), while `cheb_1`, `log_amp`, and `log_ls` default to **free** — for
+  both MLE and MCMC.
+- **Observation File** data: every nuisance parameter defaults to **free**.
+
+(`continuum-normalised` fits still pin Distance regardless of data source; see
+below.) Grid parameters always default to free, and any default can be changed
+before running MLE.
 
 ## Parameter Groups
 

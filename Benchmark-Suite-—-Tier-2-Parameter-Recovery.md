@@ -26,6 +26,13 @@ Tier 2 synthetic spectra use the emulator's 100 pc reference normalisation.
 Distance is therefore fixed at exactly 100 pc for both MLE and MCMC, which
 corresponds to backend `log_scale = 0` with `SpectrumModel(norm=True)`.
 
+The default MLE/MCMC freeze tickboxes reflect the migration to including
+nuisance parameters in inference: synthetic Tier 2 spectra carry no extinction
+and share the reference distance, so **Av** and **Distance** default to
+**frozen**, while the Chebyshev tilt and GP covariance terms (`cheb_1`,
+`global_cov:log_amp`, `global_cov:log_ls`) default to **free** in both the MLE
+and MCMC stages. These remain editable per run in the Tier 2 freeze controls.
+
 The Tier 2 GP covariance amplitude is centred from the propagated
 observational uncertainty on the emulator flux scale. The MLE optimiser also uses a conservative
 upper bound on `global_cov:log_amp` relative to that uncertainty-derived centre
@@ -97,6 +104,17 @@ following diagnostic payloads:
 Older saved reports may only contain the legacy `bestfit_spec` payload. In
 that case the viewer falls back to the available MCMC/posterior-mean spectrum
 and cannot reconstruct the missing MLE overlay without rerunning that spectrum.
+
+## Corner Plot Views
+
+The per-spectrum corner plot is shown as tabs. **Posterior (Auto Range)** and
+**Full Prior Range** display every sampled parameter; the matching
+**Marginalised (Auto Range)** and **Marginalised (Full Prior Range)** tabs hide
+the GP covariance and Chebyshev nuisance terms (`cheb_1`, `GP log_amp`,
+`GP log_ls`). Those parameters are still sampled and still contribute to the
+fit — they are only removed from the displayed cornerplot so the physical grid
+parameters (plus Av and Distance) are easier to read. The marginalised tabs
+appear only when at least one such nuisance term was varied.
 
 ## Cornerplot Data Export
 
