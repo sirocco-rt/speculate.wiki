@@ -24,6 +24,11 @@ emulator grid are rejected before evaluating the likelihood. The
 resulting chain feeds the diagnostic plots and the [[Inference Tool —
 Export Results]] stage.
 
+If Stage 3 added fixed local covariance kernels, those kernels remain in
+the `SpectrumModel` covariance during MCMC but are frozen. They affect the
+likelihood and residual uncertainty bands, but they are not sampled as extra
+posterior dimensions.
+
 ## Controls
 
 | Control | Current default | What it does |
@@ -101,6 +106,12 @@ $$
 $$
 
 with the constant $-n\log(2\pi)/2$ omitted because it does not affect optimisation or sampling for a fixed observation.
+
+The covariance matrix can contain observational uncertainty, propagated
+emulator uncertainty, the fitted global covariance term, and, when Stage 2
+enabled them and Stage 3 accepted them, fixed local covariance kernels. The
+local kernels are deliberately frozen before MCMC to keep the
+posterior dimension manageable.
 
 ## Troubleshooting
 

@@ -8,7 +8,14 @@ Load a trained Quick Fit model, configure parameters, and run chi-squared MLE.
 
 ## Overview
 
-Stage 3 performs Maximum Likelihood Estimation using a trained Quick Fit model (exported in Stage 2) and either an observational spectrum or a paired test-grid spectrum.  It mirrors parts of the [[Inference Tool]]'s MLE stage but uses a simpler chi-squared cost function — there is no GP residual correction.
+Stage 3 performs a point fit using a trained Quick Fit model (exported in Stage
+2) and either an observational spectrum or a paired test-grid spectrum. It
+mirrors parts of the [[Inference Tool]]'s optimisation stage but uses a simpler
+spectral chi-squared cost function — there is no GP residual correction or
+Bayesian prior-density term. The displayed parameter bounds are hard limits on
+the Quick Fit optimiser's search space; they do not add a prior probability or
+Gaussian penalty. Physical emulator parameters must remain within the
+emulator's trained range.
 
 ---
 
@@ -108,24 +115,32 @@ For each physical parameter in the trained model:
 | Control | Description |
 |---------|-------------|
 | **Fix** | Lock at a single value (excluded from optimisation) |
-| **Value** | Starting value (defaults to midpoint of training range) |
-| **Min / Max** | Bounds for the optimiser |
+| **Value / Min / Max** | Uniform-prior start and hard optimizer support |
+| **Center / −2σ / +2σ** | Normal-prior mean and displayed uncertainty span |
 
-Default bounds come from the training grid's parameter extremes.
+Generic parameter bounds come from the training grid's parameter extremes.
+For a recognised bundled observation, a trainable Inclination row instead
+loads its published Normal centre and ±2σ interval, or its published Uniform
+range. Quick Fit uses the displayed endpoints as bounded optimiser limits.
 
 ### Nuisance Parameters
 
 | Parameter | Symbol | Default | Range | Description |
 |-----------|--------|---------|-------|-------------|
 | **Av** | $A_V$ | 0.0 | 0 – 2 | Dust extinction in magnitudes.  Applied via `fitzpatrick99` if the `extinction` package is installed; otherwise skipped.  Fixed by default for Test Grid data; free for Observation data |
-| **Distance (pc)** | $d$ | 100 pc | 90 – 110 pc | Distance prior wrapper for the backend flux scale, using 100 pc as the reference distance. Fixed by default for Test Grid data and for continuum-normalised fits; free for Observation data |
+| **Distance (pc)** | $d$ | Observation-specific; otherwise 100 pc | Normal Center / −2σ / +2σ | Distance prior wrapper for the backend flux scale, using 100 pc as the reference distance. Fixed by default for Test Grid data and for continuum-normalised fits; free for Observation data |
 | **cheb_1** | $c_1$ | 0.0 | −0.5 – 0.5 | First-order Chebyshev polynomial coefficient for a multiplicative continuum correction.  Free by default |
 
 Unlike the full [[Inference Tool]], Quick Fit does **not** include GP covariance parameters (`log_amp`, `log_ls`).  The nuisance parameter set is intentionally minimal.
 
 The default **Fix** checkboxes follow the migration to including nuisance parameters in inference: **Test Grid** spectra fix `Av` and **Distance** (synthetic spectra have no extinction and share the 100 pc reference distance) while leaving `cheb_1` free, whereas **Observation** data leaves every nuisance parameter free.
 
-Quick Fit requires an explicit acknowledgement if **Distance (pc)** is left free or set, before the fit starts.  This confirms that the **Value** field is the target distance and the **Min / Max** fields describe the allowed uncertainty range for the object.
+Quick Fit requires an explicit acknowledgement if **Distance (pc)** is left
+free before the fit starts. This confirms that **Center** is the target distance
+and the **−2σ / +2σ** fields describe its Normal uncertainty.
+
+The five bundled files use the same Table A1 distance and inclination values
+documented in [[Benchmark Suite — Tier 3 Observational Spectra]].
 
 > **Tip:** `cheb_1` is free by default.  Fix it if the flux transform already captures the continuum and you do not want the fit to add a residual tilt.
 
@@ -141,6 +156,11 @@ The optimiser minimises:
 
 $$\chi^2 = \sum_i \left( \frac{f_{\text{obs},i} - f_{\text{model},i}}{\sigma_i} \right)^2$$
 
+For the five bundled observations, the catalogue values only prefill the
+parameter controls. A Normal row's displayed ±2σ interval is its finite search
+interval; a Uniform row uses its published Min/Max range. Quick Fit does not add
+a Gaussian penalty inside those bounds.
+
 The model spectrum is generated as:
 
 1. **Normalise** input parameters using the stored min-max scaler.
@@ -153,7 +173,7 @@ The model spectrum is generated as:
 8. **Apply distance scaling** with `log_scale = 2 ln(100 pc / distance)`. For continuum-normalised fits, Distance is fixed at 100 pc by default, so this scale is neutral.
 9. **Convert back** — if in log mode, convert back to $\log_{10}$ for comparison.
 10. **Interpolate** the model onto the observation’s wavelength grid.
-11. **Compute** $\chi^2$ against the observation.
+11. **Compute** spectral $\chi^2$ against the observation.
 
 > **Note:** Steps 4 and 8 ensure that nuisance parameters (extinction, scaling, Chebyshev tilt) are always applied multiplicatively in linear flux space, even when the emulator outputs $\log_{10}(f)$.  This avoids the mathematically incorrect application of multiplicative corrections in logarithmic space.
 
@@ -169,6 +189,9 @@ The model spectrum is generated as:
 
 ### Uncertainty Estimation
 
-**Ensemble errors** (NN only) — Each ensemble member is used as a *separate* emulator and the MLE is re-run independently.  The standard deviation of best-fit values across ensemble members quantifies model uncertainty.
+**Ensemble errors** (NN only) — Each ensemble member is used as a *separate*
+emulator and the same MLE fit is re-run independently. The
+standard deviation of best-fit values across ensemble members quantifies model
+uncertainty.
 
 > **Note:** These are frequentist point estimates, not full posteriors.  For publication-quality uncertainties, use the [[Inference Tool]]'s MCMC (Stage 4).

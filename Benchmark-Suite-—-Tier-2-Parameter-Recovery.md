@@ -38,6 +38,11 @@ observational uncertainty on the emulator flux scale. The MLE optimiser also use
 upper bound on `global_cov:log_amp` relative to that uncertainty-derived centre
 (+1.6 prior sigmas above the centre, i.e. +4 at the default prior width).
 
+Fixed local covariance kernels are deliberately disabled for Tier 2
+test-grid spectra. Tier 2 is a controlled truth-recovery test, so structured
+residuals should remain visible as emulator/model diagnostics rather than being
+absorbed by extra local covariance terms.
+
 ## Current Metrics
 
 | Metric | Scope | Description |

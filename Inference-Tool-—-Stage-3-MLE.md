@@ -22,6 +22,13 @@ sizes and surfaces. CMA-ES is the recommended default because it is
 robust to multi-modal likelihood surfaces; Nelder-Mead is useful for
 smaller dimensions, and L-BFGS-B is fastest on smooth bounded surfaces.
 
+If Stage 2 enables fixed local covariance kernels, Stage 3 runs a
+two-pass workflow. It first finds a normal MLE pre-fit, uses the residuals
+from that fit to place local covariance kernels with Starfish's
+`find_residual_peaks` and `optimize_residual_peaks` utilities, freezes the
+resulting `local_cov` parameters, and then reruns MLE with the local
+covariance included.
+
 ## Controls
 
 | Method | Type | Best for |
@@ -39,6 +46,12 @@ Additional Stage 3 controls are:
 | **Run MLE** | — | Starts the fit and stores the result for Stage 4 |
 | **Export to Parameter Playground** | appears after MLE | Copies the MLE best-fit values into the Stage 2 Parameter Playground sliders and refreshes the displayed spectrum |
 | **Show ground-truth emulator spectrum** | off | Appears below the model-fit plot for Test Grid validation runs; toggles an emulator spectrum evaluated at the known lookup-table truth |
+
+The local covariance checkbox itself lives in Stage 2 because it changes the
+likelihood model used by Stage 3 and Stage 4, not the optimiser settings.
+It is not shown for Test Grid validation spectra, matching the Tier 2 benchmark
+policy that fixed local covariance should not be used for controlled
+truth-recovery tests.
 
 ## Data Preparation
 
@@ -60,7 +73,8 @@ Stage 3 translates the Stage 2 UI state into a `SpectrumModel` plus a dictionary
 
 | Parameter type | Current prior behaviour |
 |---------------|------------------------|
-| Free grid parameter | Uniform between Stage 2 min and max |
+| Free generic grid parameter | Uniform between Stage 2 min and max |
+| Free recognised-observation Inclination | Published Normal measurement, or published Uniform range intersected with emulator support |
 | Free `Av` | Uniform |
 | Free Distance | Normal in backend `log_scale`, converted from the Stage 2 distance centre and uncertainty |
 | Free `log_amp` | Normal, centred on the observational variance with a width derived from the UI range |
@@ -83,6 +97,7 @@ Stage 3 derives a bounded search region from the active priors, then builds star
 - GP covariance hyperparameters are free by default. `log_amp` starts from the observational variance rather than midpoint model residuals. During MLE, the optimiser uses the shared GP guard also used by Tier 2: `global_cov:log_amp` is hard-bounded to centre −3.2σ / +1.6σ of its Normal prior (−8/+4 at the default σ = 2.5) so the covariance cannot absorb an obviously poor fit by expanding by many orders of magnitude. All three optimisers — CMA-ES, Nelder-Mead, and L-BFGS-B — enforce these box constraints. If the fitted `log_amp` lands on its upper bound, the results panel raises a warning that the GP variance ceiling is limiting how much mismatch the covariance can absorb.
 - Stage 3 shows a GP covariance warning when the fitted GP variance is more than ten times the residual variance or when `log_ls` lands on its upper prior bound.
 - The notebook keeps the best result across all restarts.
+- With local covariance enabled, the first MLE pass is used only to identify residual peaks. Any accepted local kernels are added as fixed `local_cov` terms before the final reported MLE pass. If no kernels are accepted, the result remains the ordinary global-covariance fit and the results panel reports 0 fixed kernels.
 
 ### Nelder-Mead
 
@@ -109,6 +124,7 @@ Stage 3 currently produces:
 
 - a best-fit parameter table, with truth deltas in validation mode
 - a global-parameter summary
+- a local-covariance status line when Stage 2 enabled local kernels, including the number of fixed kernels added
 - an accordion table of the best fitted parameters from each MLE restart, with restarts as columns and parameters as rows
 - a **See in Parameter Playground** button that resets the Stage 2 playground sliders to the MLE best-fit point
 - an NLL history plot
@@ -132,4 +148,5 @@ Stage 3 currently produces:
 | Restarts land on very different minima | The surface is probably multi-modal | Prefer CMA-ES and compare the resulting fits carefully |
 | Optimisation is slow | Too many free parameters or a difficult search surface | Freeze weakly constrained parameters or try L-BFGS-B on a smoother setup |
 | The MLE button asks you to confirm Distance | Stage 2 still has an unacknowledged distance prior | Enter the target distance and uncertainty, then tick the confirmation checkbox |
+| Local covariance reports 0 kernels | No residual peaks passed the Starfish peak and kernel optimisation filters | Continue with the global-covariance fit, or inspect whether the residual mismatch is broad rather than local |
 | `ImportError: cma` | CMA-ES package not installed | `pip install cma` |

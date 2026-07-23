@@ -20,12 +20,19 @@ between Tier 2 and Tier 3; Tier 3 keeps the inference-style 64-walker and
 500-burn-in defaults fixed.
 
 Because Tier 3 fits real observations, every nuisance parameter carries physical
-information. Following the migration to including nuisance parameters in
-inference, the Tier 3 MCMC samples **all** nuisance parameters — extinction
-(`Av`), distance (`log_scale`, under its distance prior), continuum tilt
-(`cheb:1`), and the GP covariance terms — rather than freezing them at their MLE
-values. Expect Tier 3 MCMC runs to explore a higher-dimensional posterior than
-before this change.
+information. By default, the Tier 3 MCMC samples **all** nuisance parameters —
+extinction (`Av`), distance (`log_scale`, under its distance prior), continuum
+tilt (`cheb:1`), and the GP covariance terms. Expect default Tier 3 MCMC runs to
+explore a higher-dimensional posterior than fits that freeze nuisance parameters.
+
+Selecting **Tier 3** in the runner also shows separate **Tier 3 Freeze Controls**
+for MLE and MCMC. Every grid and nuisance parameter is unchecked and free by
+default. An MLE selection holds that parameter at its benchmark starting value;
+for distance, this is the selected observation's distance-prior mean. An MCMC
+selection holds the parameter at its post-MLE value. The two selections are
+independent, so a parameter may be fixed during optimisation and sampled during
+MCMC, or optimised first and then fixed for MCMC. One pair of freeze selections
+applies to every observation in the live Tier 3 run.
 The runner's **Tier 3 Fitting Wavelength Range (Å)** slider defaults to the
 selected emulator's full wavelength coverage, so by default Tier 3 fits over
 everything the emulator was trained on. Narrowing the slider restricts the
@@ -37,15 +44,45 @@ extrapolating emulator spectra beyond the trained wavelength grid.
 
 When **Tier 3** is selected in **Tiers to run** and one or more
 **Observations (Tier 3)** are selected, the runner shows a **Tier 3 Distance
-Priors** configurator. Each selected observation has its own **Mean (pc)**,
-**Min (pc)**, and **Max (pc)** controls. The mean sets the MLE starting
-distance and the min/max fields define the allowed distance-prior range for
-that observation. Recognised local observation files for Ix Vel, RW Sex,
-RW Tri, UX UMa, and V3885 Sgr prefill published working distances and 1-sigma
-ranges; other observations default to 100 pc with a 90 to 110 pc range.
-Speculate converts these parsec values to the backend `log_scale` parameter
-before running MLE, so the saved report records both the user-facing pc prior
-and the internal log-scale range used for the fit.
+Priors** configurator, a **Tier 3 Inclination Priors** configurator for the
+recognised demo files, and an **Enable fixed local covariance kernels
+(adds 1 MLE pre-fit)** checkbox beside the observation selector. Each selected observation has its
+own controls whose labels follow the source-table uncertainty convention:
+
+- a quoted value with `±` uses a **Normal** prior and shows **Mean** plus the
+  quoted **1σ** uncertainty
+- a quoted lower–upper range uses a **Uniform** prior and shows **Start**,
+  **Min**, and **Max**
+
+Recognised filenames use the shared Table A1 catalogue:
+
+| Observation | Distance prior | Inclination prior |
+|-------------|----------------|-------------------|
+| IX Vel | Normal, 90.36 ± 0.15 pc | Normal, 57 ± 2° |
+| RW Sex | Normal, 223.12 ± 1.23 pc | Uniform, 28–40° |
+| RW Tri | Normal, 306.08 ± 2.09 pc | Normal, 72.5 ± 2.5° |
+| UX UMa | Normal, 291.95 ± 1.34 pc | Normal, 71.0 ± 0.6° |
+| V3885 Sgr | Normal, 128.97 ± 0.57 pc | Uniform, 45–70° |
+
+Normal distance priors are converted to a Normal prior in backend `log_scale`
+using the same first-order uncertainty propagation as the Inference Tool.
+Their finite ±2σ values are display metadata, not hard support. Unknown
+observations default to a Normal 100 ± 5 pc prior, displayed as 90–110 pc.
+
+Normal inclinations retain the quoted Gaussian density; the existing optimiser
+uses its standard finite Normal search range. Uniform inclination ranges are
+intersected with emulator coverage (RW Sex therefore uses the grid's 30° lower
+edge). For a range-only constraint, **Start** is the midpoint and does not add a
+preferred point inside the Uniform density. Unrecognised observations keep the
+generic emulator prior. Emulators without a trainable inclination axis keep
+their registered fixed observer angle.
+
+When local covariance is enabled, Tier 3 performs a two-pass MLE. The first
+pass identifies residual peaks with Starfish defaults, accepted kernels are
+inserted as fixed `local_cov` terms, and the second MLE pass is the reported
+fit used by MCMC. These kernels are not sampled by MCMC and are not exported to
+the Sirocco `.pf`; they are likelihood-side nuisance terms for observational
+model-data mismatch.
 
 Tier 3 is **not** a truth-recovery benchmark; the truth is unknown.
 Instead, it now performs a strict full-Sirocco verification step: the
@@ -77,13 +114,14 @@ benchmark_partial_tier3_<emulator>_<config_hash>.jsonl
 ```
 
 The hash includes the emulator path, grid name, selected observations, each
-observation's distance prior, flux scale, wavelength range, MLE restart count,
-MCMC settings, and Sirocco CPU count. If the browser connection or notebook
-session is interrupted before the final report is saved, rerun the same Tier 3
-configuration. The viewer loads the matching checkpoint, verifies that each
-completed observation still has its posterior and plot-data artifacts,
-advances the progress bar, and skips the completed observation fitting and
-Sirocco modelling.
+observation's distance and inclination priors, flux scale, wavelength range,
+MLE restart count, MLE and MCMC freeze selections, MCMC settings, Sirocco CPU
+count, and whether Tier 3 local covariance kernels were enabled. If the browser
+connection or notebook session is interrupted before the final report is saved,
+rerun the same Tier 3 configuration. The viewer loads the matching checkpoint,
+verifies that each completed observation still has its posterior and plot-data
+artifacts, advances the progress bar, and skips the completed observation
+fitting and Sirocco modelling.
 
 When the full benchmark report is saved successfully, Speculate removes the
 matching partial Tier 3 checkpoint. The per-observation artifacts remain in the
@@ -98,8 +136,11 @@ export directory referenced by the final report.
 | **PPC coverage** | Per observation | Fraction of observed pixels that fall inside the 2.5 to 97.5 percentile posterior-predictive envelope |
 | **MCMC summary** | Per observation | Posterior summary statistics returned by the Tier 3 MCMC pass |
 | **MCMC convergence flag** | Per observation | Whether the Tier 3 MCMC helper reported convergence |
+| **Freeze settings** | Per observation and run config | Requested MLE/MCMC settings plus the parameters and post-MLE values actually fixed during sampling |
 | **Exact inclination** | Per observation | Posterior-mean inclination used as the single Sirocco observer angle |
-| **Distance prior** | Per observation | User-entered mean/min/max distance in pc and the converted backend log-scale range |
+| **Distance prior** | Per observation | Distribution kind, user-entered mean/σ or start/min/max in pc, and the converted backend log-scale parameters |
+| **Inclination prior** | Per observation | Distribution kind, published Normal or Uniform inputs, and the applied optimiser range |
+| **Local covariance** | Per observation | Whether local kernels were enabled and how many fixed kernels were added |
 | **Artifacts** | Per observation | `.pf`, native `.spec`, reduced `.spec`, Sirocco logs, posterior samples/chains, and plot data |
 
 ## Corner Plot Views

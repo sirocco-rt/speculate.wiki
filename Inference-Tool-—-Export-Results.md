@@ -42,6 +42,7 @@ Current behaviour:
 - 16th and 84th percentile bounds are attached for each grid parameter
 - posterior-mean nuisance parameters are passed through alongside the grid values
 - the selected Stage 1 grid name is carried into the export helper
+- Fixed local covariance kernels are not exported to `.pf`; they are likelihood-side nuisance terms used to weight the fit, not physical Sirocco input parameters
 
 Filename pattern:
 
