@@ -78,11 +78,16 @@ generic emulator prior. Emulators without a trainable inclination axis keep
 their registered fixed observer angle.
 
 When local covariance is enabled, Tier 3 performs a two-pass MLE. The first
-pass identifies residual peaks with Starfish defaults, accepted kernels are
-inserted as fixed `local_cov` terms, and the second MLE pass is the reported
-fit used by MCMC. These kernels are not sampled by MCMC and are not exported to
-the Sirocco `.pf`; they are likelihood-side nuisance terms for observational
-model-data mismatch.
+pass identifies coherent, same-sign residual regions. Each region supplies at
+most one bounded kernel centre and a data-driven velocity width; sub-pixel
+duplicate centres are discarded. Accepted kernels are inserted as fixed
+`local_cov` terms. Detection uses the diagonal of the complete pre-local
+covariance, including observational, emulator, and global-GP uncertainty.
+Accepted amplitudes add only the remaining variance required for a 3σ placement
+target, avoiding duplicate down-weighting where emulator uncertainty is already
+large. The second MLE pass is the reported fit used by MCMC. These kernels are
+not sampled by MCMC and are not exported to the Sirocco `.pf`; they are
+likelihood-side nuisance terms for observational model-data mismatch.
 
 Tier 3 is **not** a truth-recovery benchmark; the truth is unknown.
 Instead, it now performs a strict full-Sirocco verification step: the

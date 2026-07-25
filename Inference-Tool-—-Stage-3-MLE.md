@@ -27,7 +27,11 @@ two-pass workflow. It first finds a normal MLE pre-fit, uses the residuals
 from that fit to place local covariance kernels with Starfish's
 `find_residual_peaks` and `optimize_residual_peaks` utilities, freezes the
 resulting `local_cov` parameters, and then reruns MLE with the local
-covariance included.
+covariance included. The 4σ search uses the diagonal of the complete pre-local
+covariance, including observational, emulator, and global-GP uncertainty.
+Each accepted amplitude then adds only the remaining variance required for a
+3σ placement target. This prevents local kernels from down-weighting features
+that the emulator covariance already treats as uncertain.
 
 ## Controls
 
@@ -97,7 +101,7 @@ Stage 3 derives a bounded search region from the active priors, then builds star
 - GP covariance hyperparameters are free by default. `log_amp` starts from the observational variance rather than midpoint model residuals. During MLE, the optimiser uses the shared GP guard also used by Tier 2: `global_cov:log_amp` is hard-bounded to centre −3.2σ / +1.6σ of its Normal prior (−8/+4 at the default σ = 2.5) so the covariance cannot absorb an obviously poor fit by expanding by many orders of magnitude. All three optimisers — CMA-ES, Nelder-Mead, and L-BFGS-B — enforce these box constraints. If the fitted `log_amp` lands on its upper bound, the results panel raises a warning that the GP variance ceiling is limiting how much mismatch the covariance can absorb.
 - Stage 3 shows a GP covariance warning when the fitted GP variance is more than ten times the residual variance or when `log_ls` lands on its upper prior bound.
 - The notebook keeps the best result across all restarts.
-- With local covariance enabled, the first MLE pass is used only to identify residual peaks. Any accepted local kernels are added as fixed `local_cov` terms before the final reported MLE pass. If no kernels are accepted, the result remains the ordinary global-covariance fit and the results panel reports 0 fixed kernels.
+- With local covariance enabled, the first MLE pass identifies coherent, same-sign residual regions. Each region seeds at most one kernel, with a centre bounded to that region and an initial velocity width estimated from its sampled extent. Any accepted local kernels are added as fixed `local_cov` terms before the final reported MLE pass. If no kernels are accepted, the result remains the ordinary global-covariance fit and the results panel reports 0 fixed kernels.
 
 ### Nelder-Mead
 
@@ -128,7 +132,7 @@ Stage 3 currently produces:
 - an accordion table of the best fitted parameters from each MLE restart, with restarts as columns and parameters as rows
 - a **See in Parameter Playground** button that resets the Stage 2 playground sliders to the MLE best-fit point
 - an NLL history plot
-- a model-versus-data fit view, with the fitted emulator legend labelled by its NLL
+- a model-versus-data fit view, with the fitted emulator legend labelled by its NLL; when fixed local covariance kernels were added, dashed vertical rules mark their final centre wavelengths and translucent regions show their exact non-zero covariance support
 - in Test Grid validation mode, an optional ground-truth emulator overlay whose legend label also reports its NLL
 - reactive state for Stage 4 MCMC
 
