@@ -26,12 +26,24 @@ Tier 2 synthetic spectra use the emulator's 100 pc reference normalisation.
 Distance is therefore fixed at exactly 100 pc for both MLE and MCMC, which
 corresponds to backend `log_scale = 0` with `SpectrumModel(norm=True)`.
 
-The default MLE/MCMC freeze tickboxes reflect the migration to including
-nuisance parameters in inference: synthetic Tier 2 spectra carry no extinction
-and share the reference distance, so **Av** and **Distance** default to
-**frozen**, while the Chebyshev tilt and GP covariance terms (`cheb_1`,
-`global_cov:log_amp`, `global_cov:log_ls`) default to **free** in both the MLE
-and MCMC stages. These remain editable per run in the Tier 2 freeze controls.
+Synthetic Tier 2 spectra carry no extinction, share the reference distance,
+and contain no continuum-tilt systematic. **Av**, **Distance**, and `cheb_1`
+therefore default to **frozen** during both MLE and MCMC. `cheb_1` remains an
+editable freeze setting for users testing a different policy, as do the GP
+covariance terms (`global_cov:log_amp`, `global_cov:log_ls`).
+
+The inclination control is a multi-select containing only viewing angles inside
+the selected emulator's support. Tier 2 still evaluates one spectrum per test
+model: selected inclinations are assigned in a deterministic round-robin so
+their counts remain balanced without random selection or stored seeds. For a
+mid-inclination emulator this prevents an unsupported \(85^\circ\) truth from
+being included.
+
+Tier 2 defaults to 64 walkers, 5,000 MCMC steps, and a 500-step burn-in cap.
+When an integrated autocorrelation time can be estimated, the retained chain
+starts after the smaller of 500 steps and twice the largest autocorrelation
+time. If autocorrelation time is unavailable, the full 500-step fallback is
+used.
 
 The Tier 2 GP covariance amplitude is centred from the propagated
 observational uncertainty on the emulator flux scale. The MLE optimiser also uses a conservative
@@ -51,10 +63,21 @@ absorbed by extra local covariance terms.
 | **Bias** | Per parameter | Mean signed offset of posterior means versus truth |
 | **CRPS** | Per parameter | Continuous Ranked Probability Score computed from posterior samples |
 | **Shrinkage** | Per parameter | Relative posterior narrowing compared with the Uniform prior width |
-| **Coverage @ 68%, 95%, 99.7%** | Per parameter | Empirical credible-interval coverage |
+| **Coverage @ 68%, 95%, 99.7%** | Per parameter | Direct equal-tail counts, fractions, and 95% Wilson intervals |
 | **Coverage curve** | Per parameter | PP-style coverage values across many nominal credibility levels |
 
-The tier summary also tracks how many spectra were processed, how many failed, and how many MCMC runs did not converge.
+The all-run coverage and PP plot include every posterior-bearing case and are
+the primary Tier 2 result. The table and PP-plot tabs also provide a
+converged-only view as supplementary context; difficult flagged cases are not
+removed from the headline result.
+
+The tier summary tracks how many spectra were processed, how many failed, and
+how many MCMC runs were flagged. A run passes the sampler diagnostic only when
+every parameter has a finite positive integrated autocorrelation time, the
+chain spans at least 50 autocorrelation times, and the autocorrelation-adjusted
+effective sample size is at least 100. `emcee` walkers within one ensemble are
+coupled, so Tier 2 does not treat walkers as independent chains and does not
+report walker-based \(\hat R\).
 
 ## Parameter Transform Notes
 
@@ -71,8 +94,11 @@ Tier 2 reports currently carry:
 
 - per-spectrum fit summaries
 - aggregate metric tables by parameter
+- direct coverage counts and 95% Wilson intervals for all runs and converged runs
 - failure counts and a `failure_log` with the failed stage, error message, and traceback
-- convergence counts
+- convergence counts, per-parameter autocorrelation times, effective sample
+  sizes, posterior-mean Monte Carlo standard errors, acceptance fractions, and
+  machine-readable diagnostic reasons
 - serialised posterior payloads when the report is saved with them included, including samples, labels, summaries, full chains, MLE fit spectra, MCMC posterior-mean spectra, and likelihood diagnostics when available
 
 The likelihood diagnostics include `gp_covariance_warning` and a nested
@@ -115,11 +141,11 @@ and cannot reconstruct the missing MLE overlay without rerunning that spectrum.
 The per-spectrum corner plot is shown as tabs. **Posterior (Auto Range)** and
 **Full Prior Range** display every sampled parameter; the matching
 **Marginalised (Auto Range)** and **Marginalised (Full Prior Range)** tabs hide
-the GP covariance and Chebyshev nuisance terms (`cheb_1`, `GP log_amp`,
-`GP log_ls`). Those parameters are still sampled and still contribute to the
-fit — they are only removed from the displayed cornerplot so the physical grid
-parameters (plus Av and Distance) are easier to read. The marginalised tabs
-appear only when at least one such nuisance term was varied.
+the sampled GP covariance nuisance terms (`GP log_amp`, `GP log_ls`). These
+terms still contribute to the fit and are only removed from the displayed
+cornerplot so the physical grid parameters are easier to read. `cheb_1`, Av,
+and Distance do not appear when left at their frozen defaults. The marginalised
+tabs appear when at least one nuisance term was varied.
 
 ## Cornerplot Data Export
 
