@@ -105,7 +105,21 @@ R² summary rows show the mean, minimum, and Bottom 5% value. Bottom 5% is the 5
 - regular-grid PCA-weight R² for the trained surrogate
 - regular-grid flux R², computed by projecting the true and predicted regular-grid PCA weights back into the trained PCA reconstruction space and scoring each spectrum along wavelength
 - test-grid flux R² when the paired local `*_testgrid_*` spectra and lookup table are available; this compares each test-grid spectrum with the emulator prediction at the lookup-table ground-truth parameters using the same flux preprocessing as training
+- a per-wavelength RMSE panel with **Training Grid** and **Test Grid** tabs:
+  - the training tab retains the regular-grid diagnostic (approximate
+    neighbour-LOO for GI; full-grid training fit for a single NN)
+  - the test tab uses direct final-flux residuals at the independent test-grid
+    truth coordinates for both GI and NN
+  - each tab shows a PCA-only curve alongside the full surrogate curve; on the
+    test tab, the PCA-only curve is obtained by projecting the true test spectra
+    through the stored training PCA basis
 - the chosen hyperparameters when Optuna is enabled
+
+At each wavelength, test-grid RMSE is the root-mean-square residual across all
+processed test spectra. This per-wavelength mean-square aggregation is the
+like-for-like statistic intended for comparisons with the GP Benchmark Suite
+test-grid envelope. It is a reconstruction diagnostic, not an inference or
+parameter-recovery score.
 
 ## Model Files
 
