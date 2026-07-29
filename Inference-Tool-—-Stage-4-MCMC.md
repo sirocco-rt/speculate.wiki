@@ -92,6 +92,7 @@ Stage 4 currently builds:
   terms (still sampled, just not displayed) so the cornerplot shows only the
   physical grid parameters plus Av and Distance.
 - a **best-fit spectrum view** at the posterior mean
+- an optional solid purple **Sirocco Model** overlay after using **Run Sirocco Model** in the export controls
 - a **results table** with posterior mean, standard deviation, and median
 - a **See in Parameter Playground** button that loads the posterior-mean point into the Stage 2 playground sliders
 

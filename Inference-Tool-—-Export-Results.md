@@ -1,6 +1,7 @@
 # Inference Tool — Export Results
 
-Write the retained MCMC samples and a Sirocco `.pf` template to disk for later reuse.
+Write the retained MCMC samples and a Sirocco `.pf` template to disk, or run
+the posterior-mean model directly through Sirocco.
 
 > ← Back to [[Inference Tool]]
 
@@ -29,6 +30,8 @@ cross-observation comparisons).
 |---------|---------------|
 | **Output directory** | Sets the destination folder; defaults to `exports` |
 | **Export .pf Template** | Writes a Sirocco parameter-file template from posterior means |
+| **Sirocco CPUs** | Selects the number of local Sirocco processes; defaults to half of the detected logical CPUs |
+| **Run Sirocco Model** | Writes and runs the posterior-mean `.pf`, then overlays the generated spectrum on the MCMC best-fit plot |
 | **Export Posterior CSV** | Writes the retained post-burn, post-thin MCMC samples |
 | **Export Cornerplot Data** | Writes a re-plot-ready cornerplot data bundle for the current MCMC posterior |
 
@@ -51,6 +54,38 @@ speculate_export_YYYYMMDD_HHMMSS.pf
 ```
 
 The notebook uses `Speculate_addons.speculate_benchmark.export_pf_template(...)` for the final file write.
+
+## Direct Sirocco Model Run
+
+**Run Sirocco Model** sits beside **Export .pf Template**. The button is green
+when the Tier 3 runtime probe finds `sirocco` and `Setup_Sirocco_Dir`, including
+a discoverable sibling `sirocco/` installation. It is red and disabled when
+the runtime is unavailable, with the missing command names shown below the
+controls.
+
+The adjacent **Sirocco CPUs** slider defaults to half of the detected logical
+CPUs and ranges up to the host CPU count. Multi-CPU runs additionally require
+`mpirun`, which is included in the availability check. The run uses the current
+MCMC posterior-mean grid parameters, including any grid parameters frozen
+during MCMC. Speculate resolves the fitted or fixed inclination and writes a
+single-observer `.pf`, runs the shared Tier 3 Sirocco subprocess path, and
+reduces the native `.spec` diagnostics so the fitted-inclination observer
+column is selected. The generated spectrum is transformed in the fitted
+model's flux space, including emulator smoothing when applicable, followed by
+the fitted extinction, Chebyshev terms, and distance scale. The result appears
+as a solid purple **Sirocco Model** line on the MCMC posterior-mean best-fit
+plot. A new MCMC run clears the previous comparison.
+
+Each direct simulation receives a unique
+`speculate_sirocco_<timestamp>_<unique>/` subdirectory inside the selected
+output directory. The generated `.pf`, native and reduced `.spec`, setup log,
+run log, signal log, and other Sirocco sidecars remain there. Ordinary `.pf`,
+posterior CSV, and cornerplot exports continue to use the selected output
+directory itself.
+
+The Sirocco slider, button, runtime probe, and execution path are not created
+when `SPACE_ID` indicates the Hugging Face Space environment. The ordinary
+`.pf`, posterior CSV, and cornerplot exports are unaffected.
 
 ## Posterior CSV Export
 
@@ -99,6 +134,7 @@ The notebook uses `Speculate_addons.speculate_benchmark.export_cornerplot_data(.
 | File | Downstream use |
 |------|---------------|
 | `.pf` template | Run a Sirocco simulation with the inferred parameters to verify the fit produces the expected spectrum |
+| Direct Sirocco result | Inspect the native radiative-transfer spectrum against the posterior-mean emulator in the notebook |
 | Posterior CSV | Load in Python/R for custom posterior analysis, publication-quality corner plots, or comparison across multiple observations |
 | Cornerplot data bundle | Recreate the displayed MCMC corner plot in another plotting system, including Altair-based re-plotting tools |
 
@@ -107,4 +143,8 @@ The notebook uses `Speculate_addons.speculate_benchmark.export_cornerplot_data(.
 - **The export controls are missing**: Stage 4 has not yet produced samples and a fitted model.
 - **The file is written somewhere unexpected**: check the current Output directory field before exporting.
 - **The `.pf` export fails**: the benchmark export helper or the selected grid metadata may be unavailable.
+- **Run Sirocco Model is red**: install Sirocco alongside Speculate, or place `sirocco` and `Setup_Sirocco_Dir` on `PATH`.
+- **The button turns red above one CPU**: install `mpirun`, or select one CPU.
+- **The Sirocco controls are absent**: direct Sirocco execution is intentionally unavailable in Hugging Face Space mode.
+- **An older Sirocco line disappeared**: starting a new MCMC run clears comparisons tied to the previous posterior.
 - **The cornerplot bundle is missing truth lines**: truth values are only available when the inference run was tied to a test-grid spectrum with lookup metadata.

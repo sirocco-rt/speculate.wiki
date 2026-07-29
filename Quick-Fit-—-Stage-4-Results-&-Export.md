@@ -19,7 +19,8 @@ MLE best-fit values into the Stage 3 playground sliders so the same spectrum
 can be inspected interactively. Three export buttons write
 into `exports/`: a CSV of best-fit values plus ensemble σ, a JSON
 summary including χ² and convergence flag, and a Sirocco `.pf`
-template suitable for a follow-up Sirocco run.
+template suitable for a follow-up Sirocco run. A fourth control runs that
+best-fit `.pf` directly and adds the Sirocco spectrum to the overlay.
 
 The ensemble spread reported here is a model-consistency diagnostic, not
 a posterior uncertainty. For posterior-grade uncertainties, run the
@@ -60,6 +61,7 @@ An interactive Altair chart overlays:
 - **Cyan line** — the observation (within the fitted wavelength window and flux transform)
 - **Orange line** — the best-fit emulated spectrum after nuisance-parameter corrections (extinction, Chebyshev, flux scaling)
 - **Orange shaded band** — the min/max envelope across processed ensemble members when multiple NN models are available
+- **Solid purple line** — the native Sirocco model after clicking **Run Sirocco Model**, transformed with the same fitted nuisance parameters
 
 The nuisance corrections are applied in the same order as the notebook implementation:
 
@@ -119,7 +121,7 @@ When Stage 3 runs one or more restarts, the results include an **MLE Restart Bes
 
 ## Export
 
-Stage 4 currently exposes three export buttons.
+Stage 4 exposes three file-export buttons plus a direct Sirocco model run.
 
 ### CSV Export
 
@@ -158,8 +160,46 @@ Current behaviour:
 - reconstructs the grid name from the source model filename by stripping the `_qfnn_`, `_qfnn-ensemble_`, or `_qfgi_` tag
 - writes nuisance parameters into the header block as comments
 
+### Run Sirocco Model
+
+The **Run Sirocco Model** button appears immediately beside **Export .pf**.
+It is green and enabled when the Tier 3 runtime check finds both `sirocco` and
+`Setup_Sirocco_Dir`; it is red and disabled when either command is unavailable.
+Speculate also checks for a sibling `sirocco/` installation and configures the
+current process from it in the same way as the Tier 3 benchmark.
+
+The local workflow shows a **Sirocco CPUs** slider beside the run button. It
+defaults to half of the detected logical CPUs and can be set from 1 through the
+host CPU count. Selecting more than one CPU also requires `mpirun`; the button
+turns red if that command is unavailable.
+
+Clicking the button writes the current best-fit `.pf`, runs Sirocco with one
+or more selected CPUs, reduces the native `.spec` diagnostics so the sole
+fitted-inclination observer column is selected, and applies the emulator's
+training preprocessing (including optional smoothing and continuum
+normalisation) followed by the fitted extinction, Chebyshev correction, and
+distance scale. It then adds the solid purple Sirocco line to the **Best-Fit
+Spectrum Overlay**. Progress messages use the Sirocco cycle log when it is
+available.
+
+Each direct simulation receives a unique
+`exports/quickfit_sirocco_<timestamp>_<unique>/` directory. Its `.pf`, native
+and reduced `.spec`, setup log, run log, signal log, and other Sirocco sidecar
+files remain inside that directory. The ordinary **Export .pf** button still
+writes `quickfit_export_<timestamp>.pf` directly into `exports/`.
+
+The Sirocco CPU slider, run button, runtime probe, and execution path are not
+created in Hugging Face Space mode. File exports remain available there.
+
+The overlay is tied to the exact MLE parameter vector. Running Quick Fit again
+hides an older Sirocco line until the new solution is modelled.
+
 ## Troubleshooting
 
 - **There is no orange band**: you loaded a single NN or grid-interpolation model, so there is no ensemble envelope.
 - **Most ensemble sigma values are dashes**: only active fitted parameters receive ensemble spread values.
 - **The `.pf` export fails**: the exporter template or grid-name reconstruction step failed.
+- **Run Sirocco Model is red**: install Sirocco alongside Speculate, or ensure `sirocco` and `Setup_Sirocco_Dir` are on `PATH`.
+- **The button turns red above one CPU**: install `mpirun`, or select one CPU.
+- **The Sirocco controls are absent**: direct Sirocco execution is intentionally unavailable in Hugging Face Space mode.
+- **The Sirocco line is absent after another fit**: the previous line belongs to the old MLE solution; run Sirocco again for the current fit.
