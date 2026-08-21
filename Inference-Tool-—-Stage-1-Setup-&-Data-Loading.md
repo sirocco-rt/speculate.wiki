@@ -13,9 +13,9 @@ Stage 1 is the data-and-emulator setup step. It scans
 dataset and a specific trained emulator within it, and then attaches
 either an uploaded observation or a paired test-grid validation
 spectrum. The wavelength slider is constrained to the emulator's own
-wavelength support (inset by 10 Å) and the flux-transform default is
-inferred from the emulator filename so that downstream stages always
-operate inside the emulator's domain of validity.
+wavelength support (inset by 10 Å). The observation flux transform starts at
+`linear` and remains an explicit user choice because an uploaded spectrum may
+already be pre-processed.
 
 This stage is local-only.
 
@@ -52,6 +52,7 @@ The parameter-key logic also applies current CV grid conventions:
 - The upload area is designed for **CSV** files with `Wavelength` and `Flux` headers.
 - Uploaded files are saved into `observation_files/`.
 - The file selector also lists existing `.csv`, `.txt`, and `.dat` files already present in `observation_files/`.
+- Bundled `CV:` demonstrations are shown only for CV grids, and bundled `AGN:` demonstrations only for AGN grids. Untagged uploaded filenames remain available for either family.
 - Files are loaded with `pandas.read_csv(...)`, normalised to lowercase column names, and sorted by wavelength.
 - The delete button only removes uploaded observation files; it never touches test-grid data.
 
@@ -81,11 +82,9 @@ Ground-truth values are converted into the emulator parameterisation before late
 | **Wavelength Range** | Bounded by the emulator wavelength range, inset by 10 A on each edge |
 | **View Selected Spectrum** | Rebuilds the preview on the chosen transform and wavelength window |
 
-The notebook infers the starting flux-transform choice from the emulator filename:
-
-- `_log_` selects `log`
-- `_continuum-normalised_` selects `continuum-normalised`
-- otherwise the default is `linear`
+The starting choice is always `linear`. Select `log` or
+`continuum-normalised` manually when the observation needs that transform;
+changing the emulator does not alter the observation setting.
 
 ## Preview Behaviour
 

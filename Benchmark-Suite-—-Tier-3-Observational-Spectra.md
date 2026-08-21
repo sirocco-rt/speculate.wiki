@@ -19,6 +19,12 @@ shares the **MLE restarts (Tier 2/3)** and **MCMC steps (Tier 2/3)** controls
 between Tier 2 and Tier 3; Tier 3 keeps the inference-style 64-walker and
 500-burn-in defaults fixed.
 
+The **Flux Transform** control always starts at `linear`; selecting another
+emulator does not reinterpret the observation automatically. Bundled `CV:`
+spectra are listed only for CV emulators and bundled `AGN:` spectra only for
+AGN emulators. Untagged user-uploaded observations remain selectable with
+either family.
+
 Because Tier 3 fits real observations, every nuisance parameter carries physical
 information. By default, the Tier 3 MCMC samples **all** nuisance parameters —
 extinction (`Av`), distance (`log_scale`, under its distance prior), continuum
@@ -63,6 +69,11 @@ Recognised filenames use the shared Table A1 catalogue:
 | RW Tri | Normal, 306.08 ± 2.09 pc | Normal, 72.5 ± 2.5° |
 | UX UMa | Normal, 291.95 ± 1.34 pc | Normal, 71.0 ± 0.6° |
 | V3885 Sgr | Normal, 128.97 ± 0.57 pc | Uniform, 45–70° |
+| FeLoBAL composite | Normal, 100 ± 0.01 pc | Uniform, 70–85°; start 77° |
+| LoBAL composite | Normal, 100 ± 0.01 pc | Uniform, 70–85°; start 77° |
+| non-BAL composite | Normal, 100 ± 0.01 pc | Uniform, 10–25°; start 17° |
+| HiBAL composite | Normal, 100 ± 0.01 pc | Uniform, 10–85°; start 55° |
+| HiLoBAL composite | Normal, 100 ± 0.01 pc | Uniform, 10–85°; start 55° |
 
 Normal distance priors are converted to a Normal prior in backend `log_scale`
 using the same first-order uncertainty propagation as the Inference Tool.
@@ -72,10 +83,17 @@ observations default to a Normal 100 ± 5 pc prior, displayed as 90–110 pc.
 Normal inclinations retain the quoted Gaussian density; the existing optimiser
 uses its standard finite Normal search range. Uniform inclination ranges are
 intersected with emulator coverage (RW Sex therefore uses the grid's 30° lower
-edge). For a range-only constraint, **Start** is the midpoint and does not add a
-preferred point inside the Uniform density. Unrecognised observations keep the
+edge). For a range-only CV constraint, **Start** is the midpoint. The AGN
+composites use the explicit starts shown in the table. In either case,
+**Start** does not add a preferred point inside the Uniform density.
+Unrecognised observations keep the
 generic emulator prior. Emulators without a trainable inclination axis keep
 their registered fixed observer angle.
+
+The AGN composites are pre-continuum-normalised. In
+`continuum-normalised` mode, Tier 3 fixes Distance at the neutral 100 pc
+emulator reference; the tight 100 ± 0.01 pc controls preserve that assumption
+in the displayed prior and saved run metadata.
 
 When local covariance is enabled, Tier 3 performs a two-pass MLE. The first
 pass identifies coherent, same-sign residual regions. Each region supplies at

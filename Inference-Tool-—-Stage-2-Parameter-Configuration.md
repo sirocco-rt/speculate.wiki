@@ -20,7 +20,7 @@ sanity-checking the model before committing to prior bounds.
 Five nuisance parameters are exposed: extinction `Av`, an overall
 distance/solid-angle scale shown as **Distance (pc)**, a first-order Chebyshev continuum tilt
 `cheb_1`, and the global GP covariance hyperparameters `log_amp` and
-`log_ls`. Distance uses a Normal prior. For the five bundled HST observations,
+`log_ls`. Distance uses a Normal prior. For recognised bundled observations,
 the selected filename also loads the source-specific mixed inclination prior:
 quoted `±` measurements are Normal and cited lower–upper ranges are Uniform.
 `log_amp` is calibrated from the
@@ -88,6 +88,11 @@ Most grid parameters remain Uniform over emulator-space bounds. A trainable
 | RW Tri | Normal, 72.5 ± 2.5° |
 | UX UMa | Normal, 71.0 ± 0.6° |
 | V3885 Sgr | Uniform, 45–70° |
+| FeLoBAL composite | Uniform, 70–85°; start 77° |
+| LoBAL composite | Uniform, 70–85°; start 77° |
+| non-BAL composite | Uniform, 10–25°; start 17° |
+| HiBAL composite | Uniform, 10–85°; start 55° |
+| HiLoBAL composite | Uniform, 10–85°; start 55° |
 
 Normal inclinations retain their Gaussian density. Uniform ranges are
 intersected with emulator support; RW Sex therefore uses 30–40° with the
@@ -109,7 +114,7 @@ Notes:
 
 - The backend still stores the `log_scale` parameter as the natural-log flux multiplier. The UI converts the entered distance using `log_scale = 2 ln(100 pc / distance)`.
 - The Distance row must be checked deliberately before MLE when it is free. Its centre is the target distance and its -2σ/+2σ fields define the distance uncertainty.
-- The five bundled files use the same Table A1 distance and inclination values documented in [[Benchmark Suite — Tier 3 Observational Spectra]].
+- The bundled files use the same distance and inclination values documented in [[Benchmark Suite — Tier 3 Observational Spectra]]. The continuum-normalised AGN composites use 100 ± 0.01 pc, with Distance fixed at the neutral 100 pc reference in continuum-normalised mode.
 - For `continuum-normalised` fits, Distance is fixed at 100 pc by default because continuum normalisation removes the absolute flux scale needed for a physical distance estimate.
 - `log_amp` is auto-centred from the current observational uncertainty, not from model-data residuals, so it does not learn to forgive a poor midpoint model. Stage 3 applies the same conservative optimiser guard used by Tier 2 benchmarks: free `global_cov:log_amp` is hard-bounded to centre −3.2σ / +1.6σ, where σ is the prior width set by the ±2σ fields (−8/+4 at the default σ = 2.5). Widening or narrowing the prior range moves the hard bounds with it.
 - `cheb_1` applies a first-order Chebyshev tilt to the continuum.

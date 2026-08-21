@@ -60,6 +60,10 @@ The **Data Source** dropdown selects between two spectrum sources:
 
 A dropdown lists observation files from `observation_files/`. The imported spectrum must provide `Wavelength` and `Flux` columns. An optional `error` column provides per-pixel uncertainties; if it is absent, Quick Fit estimates a fallback uncertainty from the observation continuum.
 
+Bundled filenames beginning with `CV:` are available only when a CV model is
+selected, while `AGN:` demonstrations are available only for AGN models.
+Untagged user uploads remain available for every model family.
+
 If an imported file carries `sigma_source = synthetic_sirocco_continuum` and still has no `error` column, Quick Fit instead uses the same fixed 2 % Sirocco synthetic fallback as the Inference tool.  No runtime epsilon calibration is performed.
 
 ### Drag-and-Drop Upload
@@ -94,7 +98,11 @@ The **View Selected Spectrum** preview uses the same observation transform as th
 
 ## Flux Transform
 
-The **Observation Flux Transform** dropdown is automatically constrained to offer only two options: the emulator’s training scale (auto-detected from model metadata or filename) and `"linear"` (no transform).  This prevents users from selecting an incompatible scale combination (e.g. applying a log transform to an observation when the emulator was trained on continuum-normalised spectra).
+The **Observation Flux Transform** dropdown starts at `"linear"` (no
+transform). For a non-linear model it also offers the emulator's training
+scale, detected from model metadata or filename. Changing models never applies
+that transform automatically because the selected observation may already be
+pre-processed.
 
 | Scale | Transform applied to observation |
 |-------|----------------------------------|
@@ -139,7 +147,7 @@ Quick Fit requires an explicit acknowledgement if **Distance (pc)** is left
 free before the fit starts. This confirms that **Center** is the target distance
 and the **−2σ / +2σ** fields describe its Normal uncertainty.
 
-The five bundled files use the same Table A1 distance and inclination values
+The bundled files use the same distance and inclination values
 documented in [[Benchmark Suite — Tier 3 Observational Spectra]].
 
 > **Tip:** `cheb_1` is free by default.  Fix it if the flux transform already captures the continuum and you do not want the fit to add a residual tilt.
@@ -156,7 +164,7 @@ The optimiser minimises:
 
 $$\chi^2 = \sum_i \left( \frac{f_{\text{obs},i} - f_{\text{model},i}}{\sigma_i} \right)^2$$
 
-For the five bundled observations, the catalogue values only prefill the
+For the bundled observations, the catalogue values only prefill the
 parameter controls. A Normal row's displayed ±2σ interval is its finite search
 interval; a Uniform row uses its published Min/Max range. Quick Fit does not add
 a Gaussian penalty inside those bounds.
