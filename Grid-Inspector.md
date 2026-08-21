@@ -24,7 +24,7 @@ the grid. For a summary of the supported datasets, see
 | Mode | Data source |
 |------|-------------|
 | **Local install** | Reads extracted spectra from `sirocco_grids/<dataset>/`. Falls back to fetching a missing lookup table from HuggingFace. |
-| **HuggingFace Space** | Streams `runNNN.spec.xz` archives from the hosted published datasets on demand and caches them for the current session. |
+| **HuggingFace Space** | Lists all registry-backed CV/AGN production and test grids, streams `runNNN.spec.xz` archives on demand, and caches them for the current session. |
 
 ## Workflow
 

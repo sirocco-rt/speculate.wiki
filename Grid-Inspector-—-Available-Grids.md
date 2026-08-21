@@ -11,8 +11,8 @@ A short guide to the grid datasets currently supported by the Grid Inspector.
 The Grid Inspector reads the selected grid's lookup table and `.spec` headers to
 build its run selector, parameter dropdowns, wavelength range, and inclination
 choices. Local installs discover any extracted grid directory under
-`sirocco_grids/`; the hosted HuggingFace Space uses the grid dataset list built
-into `speculate_grid_inspector.py`.
+`sirocco_grids/`; the hosted HuggingFace Space builds its dataset list from the
+shared grid registry, including each production grid and its paired test grid.
 
 Speculate currently recognises three production grid families in its shared grid
 registry: two CV disk-wind grids and one AGN grid. The table below uses the
@@ -27,8 +27,8 @@ local grid directories and registry keys used by the rest of the application.
 | AGN v1.3 | `speculate_agn_grid_v1.3` | 1944 | `speculate_agn_testgrid_v1.3` | 10, 25, 40, 55, 70, and 85 degrees |
 
 The training-spectra counts reflect the local grids currently staged under
-`sirocco_grids/`. A hosted deployment only shows grids that have been published
-and added to the hosted selector.
+`sirocco_grids/`. The hosted deployment exposes all six published datasets in
+the registry: three production grids and their three paired test grids.
 
 ## CV with boundary layer
 
@@ -87,17 +87,16 @@ the raw `.spec` flux columns.
 | Mode | Behaviour |
 |------|-----------|
 | Local install | The Grid Inspector lists any extracted directory under `sirocco_grids/`, including the AGN grid when it is present locally. |
-| HuggingFace Space | The Grid Inspector uses a fixed hosted selector in `speculate_grid_inspector.py`. At the time of this page, that selector lists the two CV grids. |
+| HuggingFace Space | The Grid Inspector lists every registry-backed production and test-grid dataset, then streams the selected lookup table and spectra from `Sirocco-rt/<dataset>`. |
 | Model Downloader | Raw grid dataset discovery is generic: it queries Sirocco-rt HuggingFace datasets whose names contain `grid`. |
 | Pretrained emulators | Pretrained emulator discovery checks `Sirocco-rt/speculate_cv_emulators` and `Sirocco-rt/speculate_agn_emulators`.
 
 ## Behind the scenes
 
-The Grid Inspector itself does not need the shared registry to build the plot;
-it reads the lookup table columns for parameter controls and extracts
-inclination angles from the `.spec` header. The registry matters for the other
-tools that consume the same grid: Training Tool, Quick Fit, Inference Tool, and
-Benchmark Suite.
+The Grid Inspector uses the shared registry only to discover the hosted
+production/test dataset names. It builds each plot generically by reading the
+lookup table columns for parameter controls and extracting inclination angles
+from the `.spec` header.
 
 For AGN Tier 3 exports, fitted emulator values are converted back to physical
 Sirocco keys and the `.pf` exporter generates a QSOSED `.dat` plus `.ls` input
@@ -108,7 +107,7 @@ SED before updating the AGN template.
 | Symptom | Likely cause | Action |
 |---------|--------------|--------|
 | The AGN grid does not appear locally | The directory is not present under `sirocco_grids/` | Download or copy `speculate_agn_grid_v1.3` into `sirocco_grids/`. |
-| The hosted Space does not show AGN | The hosted selector has not been updated for a published AGN dataset | Publish the dataset first, then update `speculate_grid_inspector.py`. |
+| A hosted production or test grid is absent | The dataset is not represented by a production-grid registry entry and `test_grid_name` | Add or correct the shared registry entry after publishing the dataset. |
 | Inclination options look wrong | The `.spec` header does not expose the expected `A...` columns | Inspect `run0.spec` and verify the header matches the grid design. |
 | Parameter dropdowns are missing | The lookup table is missing or unreadable | Restore `grid_run_lookup_table.parquet` or re-run the downloader. |
 
