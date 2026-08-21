@@ -48,7 +48,7 @@ the grid. For a summary of the supported datasets, see
 | **Flux Scale** | Toggles between `linear`, `log`, and `continuum-normalised`|
 | **Display toggles** | Show or hide the current spectrum, pinned spectra, observation overlay, grid lines, Gaussian smoothing (`σ = 2`), and dimensionless mode |
 | **Pin Grid Spectrum / Clear All** | Adds `(run, inclination)` to the comparison set, or empties it |
-| **Observation upload / selector** | Loads, replaces, or removes a CSV from `observation_files/` |
+| **Observation upload / selector** | Loads, replaces, or removes a CSV from `observation_files/`. Bundled `CV:`/`AGN:` demonstrations are shown only for the matching selected grid family; untagged uploads remain available for every grid. |
 
 ## Behind The Scenes
 
@@ -60,6 +60,9 @@ the grid. For a summary of the supported datasets, see
 - In hosted mode, cached archives are tied to the current dataset and
   cleared when you switch grids, so one dataset's cache does not leak
   into another.
+- Production and test-grid selections use the same observation-family filter:
+  CV grids hide bundled `AGN:` composites, AGN grids hide bundled `CV:`
+  spectra, and ordinary uploaded filenames are never filtered out.
 - **Dimensionless Data** rescales each plotted trace by its own mean and
   recenters it. It is intended for shape-only comparisons; absolute flux
   values are no longer meaningful in that view.
