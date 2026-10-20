@@ -8,7 +8,7 @@ Measure observational goodness-of-fit and posterior-predictive coverage when no 
 
 ## Overview
 
-Tier 3 is the realistic-data check. It reads each observation from CSV,
+Tier 3 is the realistic-data check. It reads each observation from CSV or TXT,
 trims it to the **Tier 3 Fitting Wavelength Range (Å)** selected in the runner,
 builds a continuum-based
 uncertainty when the file lacks an `error` column, and runs the same
@@ -24,6 +24,10 @@ emulator does not reinterpret the observation automatically. Bundled `CV:`
 spectra are listed only for CV emulators and bundled `AGN:` spectra only for
 AGN emulators. Untagged user-uploaded observations remain selectable with
 either family.
+
+CSV and TXT files must be UTF-8 text, with columns separated by commas, tabs, or spaces. Use case-insensitive `WAVELENGTH` and `FLUX` headers, with optional `ERROR`. Without headers, provide exactly two or three numeric columns in that order. Blank lines and lines beginning with `#` are allowed. The loader sorts rows by wavelength and does not convert units.
+
+Upload or delete observations through [[Quick Fit — Stage 3 Inference]], [[Inference Tool — Stage 1 Setup & Data Loading]], or [[Grid Inspector]]. Quick Fit, Inference, Grid Inspector, and the Tier 3 benchmark picker use the same `observation_files/` directory within an installation. If another notebook is already open, reload it to see files added or removed elsewhere.
 
 Because Tier 3 fits real observations, every nuisance parameter carries physical
 information. By default, the Tier 3 MCMC samples **all** nuisance parameters —

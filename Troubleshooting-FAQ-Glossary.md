@@ -24,9 +24,11 @@ If the sidebar only exposes **Home**, **Grid Inspector**, and **Quick Fit**, you
 
 If those directories are empty, the corresponding dropdowns will also be empty.
 
-### Observation File Uploads Fail Later In The Workflow
+### Observation File Cannot Be Uploaded Or Read
 
-The file still needs readable `Wavelength` and `Flux` columns after import. A file can exist in `observation_files/` but still be unusable if those columns are missing or named unexpectedly.
+Use a CSV or TXT file with case-insensitive `WAVELENGTH` and `FLUX` headers, plus optional `ERROR`, or exactly two or three headerless columns in that order. The **Observation file format** accordion shows accepted layouts and provides downloadable examples.
+
+Uploads are validated before saving, so a rejected upload does not replace an existing file. Malformed files already in `observation_files/` can still be selected and removed with **Delete Selected**. Bundled demos are protected.
 
 ### MCMC Produces Very Few Effective Samples
 

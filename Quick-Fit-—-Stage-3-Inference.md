@@ -58,7 +58,7 @@ The **Data Source** dropdown selects between two spectrum sources:
 
 ### File Selector
 
-A dropdown lists observation files from `observation_files/`. The imported spectrum must provide `Wavelength` and `Flux` columns. An optional `error` column provides per-pixel uncertainties; if it is absent, Quick Fit estimates a fallback uncertainty from the observation continuum.
+A dropdown lists CSV and TXT observation files from `observation_files/`. The table provides wavelength and flux, plus optional per-pixel `error` values. If errors are absent, Quick Fit estimates a fallback uncertainty from the observation continuum.
 
 Bundled filenames beginning with `CV:` are available only when a CV model is
 selected, while `AGN:` demonstrations are available only for AGN models.
@@ -68,7 +68,19 @@ If an imported file carries `sigma_source = synthetic_sirocco_continuum` and sti
 
 ### Drag-and-Drop Upload
 
-You can also upload a CSV file directly into the notebook. The upload area requires formatting as a CSV with `WAVELENGTH`, `FLUX`, and optional `ERROR` headers.
+Open the **Observation file format** info accordion beneath the upload area for a short guide to the accepted format. It starts collapsed.
+
+The **Format guide** tab lists the format rules. The **CSV**, **TXT (spaces)**, **TXT (tabs)**, and **No headers** tabs each show a small synthetic example and a **Download example** button for that file.
+
+CSV and TXT files must be UTF-8 text, with columns separated by commas, tabs, or spaces. Use case-insensitive `WAVELENGTH` and `FLUX` headers, with optional `ERROR`. Without headers, provide exactly two or three numeric columns in that order. Blank lines and lines beginning with `#` are allowed. The loader sorts rows by wavelength and does not convert units.
+
+Uploads are validated before saving to `observation_files/`; an invalid upload does not replace an existing file. After a successful upload, the file list refreshes. Select any uploaded file in the dropdown and click **Delete Selected** to remove it; the list then refreshes again. This also works for malformed files already on disk. The button is disabled for an empty selection and for all bundled CV and AGN demos, which also cannot be overwritten by an upload.
+
+The upload widget’s **Click to clear file** link also deletes the file successfully saved by that upload box and refreshes the observation list. It targets that upload even when a different observation is selected in the dropdown. Clearing a rejected upload leaves existing files and bundled demos untouched.
+
+File deletion is available even when no model is loaded or the selected file cannot be read.
+
+Quick Fit, Inference, Grid Inspector, and the Tier 3 benchmark picker use the same `observation_files/` directory within an installation. If another notebook is already open, reload it to see files added or removed elsewhere.
 
 ---
 

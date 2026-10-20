@@ -49,12 +49,19 @@ The parameter-key logic also applies current CV grid conventions:
 
 ### Observation File
 
-- The upload area is designed for **CSV** files with `Wavelength` and `Flux` headers.
-- Uploaded files are saved into `observation_files/`.
-- The file selector also lists existing `.csv`, `.txt`, and `.dat` files already present in `observation_files/`.
-- Bundled `CV:` demonstrations are shown only for CV grids, and bundled `AGN:` demonstrations only for AGN grids. Untagged uploaded filenames remain available for either family.
-- Files are loaded with `pandas.read_csv(...)`, normalised to lowercase column names, and sorted by wavelength.
-- The delete button only removes uploaded observation files; it never touches test-grid data.
+Open the **Observation file format** info accordion beneath the upload area for a short guide to the accepted format. It starts collapsed.
+
+The **Format guide** tab lists the format rules. The **CSV**, **TXT (spaces)**, **TXT (tabs)**, and **No headers** tabs each show a small synthetic example and a **Download example** button for that file.
+
+CSV and TXT files must be UTF-8 text, with columns separated by commas, tabs, or spaces. Use case-insensitive `WAVELENGTH` and `FLUX` headers, with optional `ERROR`. Without headers, provide exactly two or three numeric columns in that order. Blank lines and lines beginning with `#` are allowed. The loader sorts rows by wavelength and does not convert units.
+
+Uploads are validated before saving to `observation_files/`; an invalid upload does not replace an existing file. After a successful upload, the file list refreshes. Select any uploaded file in the dropdown and click **Delete Selected** to remove it; the list then refreshes again. This also works for malformed files already on disk. The button is disabled for an empty selection and for all bundled CV and AGN demos, which also cannot be overwritten by an upload.
+
+The upload widget’s **Click to clear file** link also deletes the file successfully saved by that upload box and refreshes the observation list. It targets that upload even when a different observation is selected in the dropdown. Clearing a rejected upload leaves existing files and bundled demos untouched.
+
+Bundled `CV:` demonstrations are shown only for CV grids, and bundled `AGN:` demonstrations only for AGN grids. Untagged uploaded filenames remain available for either family. Test-grid data is separate from the observation delete controls.
+
+Quick Fit, Inference, Grid Inspector, and the Tier 3 benchmark picker use the same `observation_files/` directory within an installation. If another notebook is already open, reload it to see files added or removed elsewhere.
 
 If an observation file has an `error` column, that uncertainty is used. If it does not, the notebook builds a continuum-based fallback uncertainty internally.
 
@@ -94,5 +101,5 @@ The preview chart shows the current spectrum after the selected wavelength crop 
 
 - **No grids appear**: `Grid-Emulator_Files/` does not currently contain matching emulator files.
 - **No test grid is available**: the paired `_testgrid_` directory does not exist under `sirocco_grids/`.
-- **The observation file loads but later stages fail**: make sure the file really contains `Wavelength` and `Flux` columns after normalisation.
+- **The observation file cannot be read**: check the CSV/TXT column layout above and the displayed error. Previously saved malformed uploads can still be selected and removed with **Delete Selected**.
 - **The preview range looks clipped**: the wavelength slider is intentionally limited to the emulator wavelength support.

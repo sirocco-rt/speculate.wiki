@@ -90,13 +90,16 @@ Speculate uses these directories under the repository root:
 |-----------|-------|
 | `sirocco_grids/` | Downloaded and decompressed raw Sirocco spectra |
 | `Grid-Emulator_Files/` | Processed grids, trained GP emulators, Quick Fit models |
-| `observation_files/` | Uploaded or staged observation CSVs |
+| `observation_files/` | Uploaded or staged observation CSV and TXT files |
 | `exports/` | Quick Fit and Inference Tool exports (`.csv`, `.json`, `.pf`) |
 | `benchmark_results/` | Saved benchmark JSON reports |
 
-Observation tables must contain at least `Wavelength` and `Flux` columns; an
-optional `error` column supplies per-pixel uncertainty. Without `error`,
-Speculate uses a continuum-based fallback documented per tool.
+Observation uploads accept CSV and TXT with comma-, tab-, or space-separated
+columns. Use case-insensitive `WAVELENGTH` and `FLUX` headers, with optional
+`ERROR`, or exactly two or three headerless columns in that order. Without
+`ERROR`, Speculate uses the fallback uncertainty documented per tool. Open the
+**Observation file format** accordion for formatting rules and downloadable
+examples.
 
 ## Where To Go Next
 
