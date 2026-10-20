@@ -112,7 +112,7 @@ These are not part of the emulator grid, but they are optimised alongside the gr
 
 Notes:
 
-- The backend still stores the `log_scale` parameter as the natural-log flux multiplier. The UI converts the entered distance using `log_scale = 2 ln(100 pc / distance)`.
+- The backend still stores the `log_scale` parameter as the natural-log flux multiplier. The UI converts the entered distance using `log_scale = 2 ln(100 pc / distance)`. The Normal distance prior is defined in parsecs, restricted to positive distances, and transformed exactly (including the probability-density Jacobian). Center and sigma describe the Normal before excluding nonpositive distances; the prior is generally not Normal in `log_scale`.
 - The Distance row must be checked deliberately before MLE when it is free. Its centre is the target distance and its -2σ/+2σ fields define the distance uncertainty.
 - The bundled files use the same distance and inclination values documented in [[Benchmark Suite — Tier 3 Observational Spectra]]. The continuum-normalised AGN composites use 100 ± 0.01 pc, with Distance fixed at the neutral 100 pc reference in continuum-normalised mode.
 - For `continuum-normalised` fits, Distance is fixed at 100 pc by default because continuum normalisation removes the absolute flux scale needed for a physical distance estimate.

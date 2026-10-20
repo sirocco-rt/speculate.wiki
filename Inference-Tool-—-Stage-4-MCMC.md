@@ -56,6 +56,7 @@ posterior dimensions.
 The initial walker ball is not hard-coded per parameter type.
 
 - For parameters with a Normal-family prior, the sampler uses the prior's own standard deviation.
+- For Distance, it uses half the central 68.27% interval width in `log_scale`. This finite starting spread does not approximate or truncate the exact positive-distance prior used during sampling.
 - For other priors, the current notebook uses
 
 $$

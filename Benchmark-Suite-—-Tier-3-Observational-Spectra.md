@@ -79,10 +79,14 @@ Recognised filenames use the shared Table A1 catalogue:
 | HiBAL composite | Normal, 100 ± 0.01 pc | Uniform, 10–85°; start 55° |
 | HiLoBAL composite | Normal, 100 ± 0.01 pc | Uniform, 10–85°; start 55° |
 
-Normal distance priors are converted to a Normal prior in backend `log_scale`
-using the same first-order uncertainty propagation as the Inference Tool.
-Their finite ±2σ values are display metadata, not hard support. Unknown
-observations default to a Normal 100 ± 5 pc prior, displayed as 90–110 pc.
+Normal distance priors are defined in parsecs, restricted to positive
+distances, and transformed exactly into backend `log_scale`, including the
+probability-density Jacobian, as in the Inference Tool. The centre and sigma
+specify the Normal before truncation at zero. Their finite ±2σ values are
+display metadata, not hard support. Optimiser and plot ranges use the
+transformed quantiles covering the same probability as a Normal ±4σ interval.
+Saved metadata identifies the exact transformation. Unknown observations
+default to a Normal 100 ± 5 pc prior, displayed as 90–110 pc.
 
 Normal inclinations retain the quoted Gaussian density; the existing optimiser
 uses its standard finite Normal search range. Uniform inclination ranges are

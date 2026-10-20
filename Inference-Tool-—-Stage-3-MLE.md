@@ -80,11 +80,13 @@ Stage 3 translates the Stage 2 UI state into a `SpectrumModel` plus a dictionary
 | Free generic grid parameter | Uniform between Stage 2 min and max |
 | Free recognised-observation Inclination | Published Normal measurement, or published Uniform range intersected with emulator support |
 | Free `Av` | Uniform |
-| Free Distance | Normal in backend `log_scale`, converted from the Stage 2 distance centre and uncertainty |
+| Free Distance | Normal in positive parsecs, transformed exactly into backend `log_scale` |
 | Free `log_amp` | Normal, centred on the observational variance with a width derived from the UI range |
 | Free `log_ls` | Uniform |
 | Free `cheb_1` | Uniform |
 | Fixed parameter | Set directly on the model and removed from optimisation |
+
+For Distance, finite optimiser bounds use the transformed prior quantiles covering the same probability as a Normal ±4σ interval. These search bounds do not truncate the MCMC prior. The existing prior-weighted optimisation objective and MCMC target both use the exact transformed density.
 
 If both GP nuisance parameters are fixed, Stage 3 freezes the whole `global_cov` group on the model.
 
