@@ -113,10 +113,10 @@ likelihood-side nuisance terms for observational model-data mismatch.
 
 Tier 3 is **not** a truth-recovery benchmark; the truth is unknown.
 Instead, it now performs a strict full-Sirocco verification step: the
-posterior-mean parameters are exported to a Sirocco `.pf`, Sirocco is run,
+posterior-median parameters are exported to a Sirocco `.pf`, Sirocco is run,
 the generated `.spec` is reduced to the columns Speculate uses, and the
 resulting Sirocco spectrum is compared with the observation and emulator
-posterior-mean model.
+posterior-median model.
 
 Before Tier 3 runs, the Benchmark Viewer checks for the required Sirocco
 commands. Tier 3 fails immediately if `sirocco`, `Setup_Sirocco_Dir`, or
@@ -143,7 +143,8 @@ benchmark_partial_tier3_<emulator>_<config_hash>.jsonl
 The hash includes the emulator path, grid name, selected observations, each
 observation's distance and inclination priors, flux scale, wavelength range,
 MLE restart count, MLE and MCMC freeze selections, MCMC settings, Sirocco CPU
-count, and whether Tier 3 local covariance kernels were enabled. If the browser
+count, whether Tier 3 local covariance kernels were enabled, and the summary
+format version. Older checkpoints without the current format are not reused. If the browser
 connection or notebook session is interrupted before the final report is saved,
 rerun the same Tier 3 configuration. The viewer loads the matching checkpoint,
 verifies that each completed observation still has its posterior and plot-data
@@ -154,17 +155,48 @@ When the full benchmark report is saved successfully, Speculate removes the
 matching partial Tier 3 checkpoint. The per-observation artifacts remain in the
 export directory referenced by the final report.
 
+## Choosing Mean Or Median
+
+The viewer's **Report posterior means / medians** switch, below the
+**MCMC steps (Tier 2/3)** slider, updates the parameter table, corner markers,
+emulator spectrum/residuals, reduced χ² and observer angle together. Off reports
+medians (the default); on reports means, and the label follows this setting.
+Both emulator models are cached after the original MCMC run;
+the switch does not resample or launch Sirocco. Distance is summarised in pc
+before converting the chosen value back to the backend flux scale. Log-labelled
+grid axes remain in log coordinates. Percentile bounds and the PPC band are
+unchanged by the switch.
+
+The initial benchmark runs Sirocco at the median parameter point. A median Sirocco
+spectrum and its comparison metrics are hidden when mean is selected.
+**Export mean .pf** writes the mean parameter file; **Run Sirocco for
+posterior mean** explicitly runs it and adds the matching overlay and metrics.
+Equivalent median controls are available when median is selected. These actions
+use the retained point, including frozen parameters, without another MCMC run.
+Selected-summary simulations use a `mean/` or `median/` subdirectory beside the
+observation's original artifacts. Sirocco execution controls are local only.
+
+Use **Save report with selected summary** after a new comparison to retain it
+and the current selection in a new JSON report. Keep the referenced artifact
+directory with the report. The original posterior NPZ keeps backend samples;
+the plot-data NPZ stores both model spectra. Exported corner samples use the
+same displayed coordinates as the corner plot.
+
+Legacy reports without both caches remain readable for posterior summaries.
+Missing summary spectra, metrics and parameter files are reported as
+unavailable; they are never replaced with a curve from the other summary.
+
 ## Current Outputs
 
 | Output | Scope | Description |
 |--------|-------|-------------|
-| **Reduced χ²** | Per observation | Emulator posterior-mean fit quality |
-| **Sirocco reduced χ²** | Per observation | Full-Sirocco spectrum fit quality using the exported posterior-mean `.pf` |
+| **Reduced χ²** | Per observation | Emulator fit quality at the selected parameter summary |
+| **Sirocco reduced χ²** | Per observation | Full-Sirocco fit quality for a matching summary run; unavailable until that simulation exists |
 | **PPC coverage** | Per observation | Fraction of observed pixels that fall inside the 2.5 to 97.5 percentile posterior-predictive envelope |
 | **MCMC summary** | Per observation | Posterior summary statistics returned by the Tier 3 MCMC pass |
 | **MCMC convergence flag** | Per observation | Whether the Tier 3 MCMC helper reported convergence |
 | **Freeze settings** | Per observation and run config | Requested MLE/MCMC settings plus the parameters and post-MLE values actually fixed during sampling |
-| **Exact inclination** | Per observation | Posterior-mean inclination used as the single Sirocco observer angle |
+| **Exact inclination** | Per observation | Selected summary inclination used as the single Sirocco observer angle |
 | **Distance prior** | Per observation | Distribution kind, user-entered mean/σ or start/min/max in pc, and the converted backend log-scale parameters |
 | **Inclination prior** | Per observation | Distribution kind, published Normal or Uniform inputs, and the applied optimiser range |
 | **Local covariance** | Per observation | Whether local kernels were enabled and how many fixed kernels were added |
@@ -185,11 +217,11 @@ The Tier 3 per-observation explorer includes an **Export Cornerplot Data** butto
 
 Each exported dataset contains:
 
-- retained post-burn, post-thin MCMC samples loaded from `tier3_<observation_stem>_posterior.npz`
+- retained post-burn, post-thin MCMC samples loaded from `tier3_<observation_stem>_posterior.npz` and converted to displayed coordinates (including distance in pc)
 - displayed parameter labels and internal labels when present in the artifact
 - posterior summary statistics, convergence state, exact inclination, and fit metrics
 - paths to the Tier 3 artifacts used to reconstruct the viewer plots
-- cornerplot settings such as quantiles, contour levels, and title format
+- selected mean/median statistic, coordinate convention, corner quantiles, contour levels, and title format
 
 Bundle pattern:
 
@@ -211,13 +243,16 @@ The posterior predictive check draws up to 100 posterior samples by default,
 evaluates the model flux for each one, and measures what fraction of the
 observed flux points lie inside the resulting 95% predictive envelope.
 
-The `.pf` export uses the posterior mean of the emulator grid parameters.
+The initial `.pf` export uses the posterior median of the emulator grid parameters;
+exports from the explorer use its selected summary.
 If the emulator includes an inclination parameter (`param9`, `param10`, or
 `param11`), Tier 3 replaces the template observer list with exactly one
-`Spectrum.angle(0=pole)` value at the posterior-mean inclination and sets
+`Spectrum.angle(0=pole)` value at the posterior-median inclination and sets
 `Spectrum.no_observers` to `1`. `Spectrum_cycles` is left unchanged because
 it controls spectral Monte Carlo cycles, not the number of observer angles.
-After Sirocco finishes, the comparison spectrum is put through the same fitted
+Both the initial and selected-summary Sirocco runs apply emulator smoothing
+when the emulator filename identifies a smoothed model. After Sirocco finishes,
+the comparison spectrum is put through the same fitted
 `Av`, `log_scale`, and Chebyshev continuum terms used by the emulator best fit
 before plotting or computing Sirocco χ².
 

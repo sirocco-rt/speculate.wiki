@@ -37,7 +37,8 @@ posterior dimensions.
 | **Steps** | 2500 | Sets the total number of MCMC steps per walker |
 | **Min Burn-in (floor)** | 500 | Sets the manual burn-in floor before autocorrelation-based adjustment |
 | **Freeze Parameters for MCMC** | off by default | Holds selected parameters at their Stage 3 best-fit values |
-| **Export to Parameter Playground** | appears after MCMC | Copies the posterior-mean parameter values into the Stage 2 Parameter Playground sliders and refreshes the displayed spectrum |
+| **Report posterior means / medians** | off (median) | Selects the parameter summary used in tables, plots, Playground and exports without rerunning MCMC |
+| **Export to Parameter Playground** | appears after MCMC | Copies the selected mean or median parameter values into the Stage 2 Parameter Playground sliders |
 
 ## Sampling Pipeline
 
@@ -91,12 +92,41 @@ Stage 4 currently builds:
   of each. The marginalised tabs hide the GP covariance and Chebyshev nuisance
   terms (still sampled, just not displayed) so the cornerplot shows only the
   physical grid parameters plus Av and Distance.
-- a **best-fit spectrum view** at the posterior mean
+- a **spectrum view** evaluated at the selected posterior mean or median parameters
 - an optional solid purple **Sirocco Model** overlay after using **Run Sirocco Model** in the export controls
-- a **results table** with posterior mean, standard deviation, and median
-- a **See in Parameter Playground** button that loads the posterior-mean point into the Stage 2 playground sliders
+- a **results table** with the selected centre, posterior standard deviation, and separate 16th/84th percentile bounds
+- an **Export to Parameter Playground** button that loads the selected summary point into the Stage 2 playground sliders
 
 The notebook also reports the final burn-in used, thinning factor, effective sample count, and per-parameter autocorrelation times when available.
+
+## Choosing Mean Or Median
+
+The **Report posterior means / medians** switch applies one choice to the
+parameter table, posterior and corner markers, spectrum and residuals, offsets
+from known truth, Parameter Playground, and exports. Its label follows the active
+setting: **Report posterior medians** when off (the default), or **Report posterior
+means** when on. Both model spectra are cached after sampling; changing the
+switch updates completed results without running MCMC or Sirocco.
+
+Summaries use the displayed coordinates. Distance is computed for each retained
+draw in **parsecs**, then averaged or median-combined; the chosen distance is
+converted back to `log_scale` for the model. A grid axis labelled as a logarithm
+stays in log coordinates. Thus, a mean on a log axis is not an arithmetic mean
+in the corresponding physical units. The displayed spectrum is a model at the
+chosen parameter vector, not an average of spectra across posterior draws.
+
+Corner titles name the chosen centre and show the unchanged **16th–84th
+percentile interval**. These bounds need not be symmetric about the mean or
+median. The results table's `Δ/SD` uses the selected centre and the posterior
+standard deviation. ArviZ keeps the same standard deviation, HDI bounds and convergence diagnostics
+in either mode; its point-estimate and Monte Carlo error columns follow the
+selected mean or median.
+
+A Sirocco overlay is shown only for the parameter vector and MCMC run that
+produced it. After changing the summary, use **Run Sirocco Model** to obtain a
+matching comparison. Switching back restores the retained overlay if it still
+matches. If a model cannot be evaluated at one summary, that model is reported
+as unavailable; the other summary is never substituted.
 
 ## Behind The Scenes
 
