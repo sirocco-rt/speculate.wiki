@@ -1,6 +1,6 @@
 # Quick Fit — Stage 3 Inference
 
-Load a trained Quick Fit model, configure parameters, and run chi-squared MLE.
+Fit an observation or a test simulation within the chosen parameter bounds.
 
 > ← Back to [[Quick Fit]]
 
@@ -8,210 +8,104 @@ Load a trained Quick Fit model, configure parameters, and run chi-squared MLE.
 
 ## Overview
 
-Stage 3 performs a point fit using a trained Quick Fit model (exported in Stage
-2) and either an observational spectrum or a paired test-grid spectrum. It
-mirrors parts of the [[Inference Tool]]'s optimisation stage but uses a simpler
-spectral chi-squared cost function — there is no GP residual correction or
-Bayesian prior-density term. The displayed parameter bounds are hard limits on
-the Quick Fit optimiser's search space; they do not add a prior probability or
-Gaussian penalty. Physical emulator parameters must remain within the
-emulator's trained range.
+Use **Parameter Playground** to try a spectrum and **Parameter Configuration** to set the fit. Quick Fit minimises χ² within your bounds. A **Normal** row sets a start and two limits. Inside them only the spectrum contributes to the score. There is no prior weighting or fitted GP covariance.
 
----
+## Availability
 
-## Pre-trained Model Selector
+| Mode | Access |
+| --- | --- |
+| Local install | Select a pre-trained or locally trained model. |
+| HuggingFace Space | Fit a cached model. Observation and test-grid inputs are available. |
 
-The dropdown scans `Grid-Emulator_Files/` for exported Quick Fit NPZ files:
+## Workflow
 
-- `_qfnn_` for a single neural network
-- `_qfnn-ensemble_` for an ensemble neural network
-- `_qfgi_` for grid interpolation
+1. If you chose a model in Stage 1 it is already selected. Otherwise use **Select Trained Quick Fit Model**. Check the model's scale, parameters and wavelength range.
+2. Choose **Observation File** or **Test Grid** under **Data Source**. Open **View Selected Spectrum** to check the preview.
+3. Set **Wavelength Range (Å)** and **Observation Flux Transform**. Check **Parameter Configuration** and tick **Fix** beside known values. For a free **Distance (pc)**, tick **I have entered the target distance and uncertainty**.
+4. Try slider values in **Parameter Playground** if needed. Check the fit settings separately and click **Run Quick Fit**.
 
-Each entry is tagged with its model type.
+### Data sources
 
-When a model is loaded, it reconstructs the full emulator pipeline from the self-contained `.npz`:
+**Observation File** is the default. Use **Select Observation File** or follow **File format** in [[Quick Start]]. Give each upload a distinct name to avoid replacing an earlier reduction. Files in `observation_files/` without a `CV:` or `AGN:` prefix appear for both families. **Clear** deletes the file saved by the upload box. **Delete Selected** removes the selected upload. Bundled spectra are protected.
 
-- **NN models:** PyTorch `QuickFitNN` instances are rebuilt from the saved state dicts and architecture configs.
-- **Grid interpolation models:** `scipy.interpolate.RegularGridInterpolator` instances are reconstructed from the stored grid points and PCA weights.
-- **PCA data:** Eigenspectra, mean, std, and wavelength array are loaded for spectrum reconstruction.
-- **Distance metadata:** Stores per-spectrum normalisation factors so 100 pc can be used as the reference flux scale during inference.
-- **Scalers:** Input and output normalisation parameters are restored.
+For an AGN grid, the **development version** preselects the HiBAL composite (`AGN:hibal_qso_composite.csv`) if available, otherwise the first file.
 
-An info callout displays the model type, number of ensemble members, parameter count, flux scale, and wavelength range.
+For **Test Grid**, choose **Select Test Grid Spectrum** and **Inclination (°)**. The angle starts at the model's fixed value or 55°. Quick Fit checks `sirocco_grids/<test-grid>/` and can fetch the lookup table and selected run from HuggingFace, trying `.spec.xz` before `.spec`.
 
-> **Note:** You do not need to have trained the model in the current session — any previously exported Quick Fit `.npz` file can be loaded directly.
+Check the run and angle in **Test Grid Spectrum Loaded**. Without a run, the notebook can load a selected observation instead. Leave the parameters you want to recover free.
 
----
+Use **Export ground truth to parameter playground** to preview the known inputs. In 0.6.0, avoid this export if the model includes CV boundary-layer axis 7 or 8. Set the [[fractions|Grid-Inspector-—-Available-Grids]] by hand for a visual check.
 
-## Data Source
+## Controls
 
-The **Data Source** dropdown selects between two spectrum sources:
+| Control | Initial setting and effect |
+| --- | --- |
+| **Wavelength Range (Å)** | Starts 10 Å inside the model limits, with 1 Å steps. |
+| **Observation Flux Transform** | **linear** passes data through. For raw fluxes match the model's **log** or **continuum-normalised** scale when offered. Quick Fit fits the observed continuum differently from the training continuum. Check broad lines. |
+| Physical parameters | **Value** starts at the midpoint. **Min** and **Max** use training limits rounded to four decimal places. **GridInterp extrapolates** outside the trained range. |
+| **Av** | 0 mag over 0–2. Fixed initially for test spectra. |
+| **Distance (pc)** | 100 pc over 90–110 pc for an uncatalogued target. Fixed initially for test spectra and when the model or observation transform is continuum-normalised. |
+| **cheb_1** | Continuum tilt. Free, initially 0 over −0.5 to 0.5. |
+| **Optimizer** | CMA-ES, Nelder-Mead or L-BFGS-B. CMA-ES is the default. |
+| **Max Iterations** | 20,000 per start, 100–50,000 in steps of 100. CMA-ES uses this as an evaluation budget. |
+| **Restarts** | 3 total starts, adjustable from 1 to 10. The first uses the entered values clipped to the bounds. Later starts are random within them. |
 
-| Source | What Quick Fit loads |
-|--------|----------------------|
-| **Observation File** | A local or uploaded table from `observation_files/` |
-| **Test Grid** | A synthetic Sirocco spectrum from the paired `*_testgrid_*` dataset for the loaded Quick Fit model |
+### Starting values, bounds and fixed parameters
 
----
+- **Uniform.** **Value** sets the first start. Keep **Min** and **Max** inside the training range. A sparse CV inclination axis stops at 80°.
+- **Normal.** For a distance measurement $d$ with uncertainty $\sigma_d$, enter $d$ in **Center** and $d-2\sigma_d$ and $d+2\sigma_d$ in **−2σ** and **+2σ**, all in pc. These set the first start and hard bounds. The score gives no preference to the centre. In [[Inference Tool — Stage 2 Parameter Configuration]], the same fields set the width of a normal prior.
+- **Fix.** The value bypasses the search bounds. Check it separately. For dereddened data fix **Av** at zero. To preserve the model slope fix **cheb_1** at zero.
 
-## Observation File Input
+### Flux calibration
 
-### File Selector
+**Observation Flux Transform** prepares the numbers in the file. Taking a logarithm preserves information about brightness. Dividing both flux and continuum by the same distance factor leaves their ratio unchanged, so a continuum-divided profile cannot constrain distance from its brightness.
 
-A dropdown lists CSV and TXT observation files from `observation_files/`. The table provides wavelength and flux, plus optional per-pixel `error` values. If errors are absent, Quick Fit estimates a fallback uncertainty from the observation continuum.
+**In 0.6.0** the model still receives a distance factor. For continuum-divided profiles set **Distance (pc)** to **100** and tick **Fix**. Check the number even if the box is already ticked. A bundled CV can retain its catalogue distance.
 
-Bundled filenames beginning with `CV:` are available only when a CV model is
-selected, while `AGN:` demonstrations are available only for AGN models.
-Untagged user uploads remain available for every model family.
+In the **development version**, use **Flux calibration** to tell Quick Fit which information survived the reduction.
 
-If an imported file carries `sigma_source = synthetic_sirocco_continuum` and still has no `error` column, Quick Fit instead uses the same fixed 2 % Sirocco synthetic fallback as the Inference tool.  No runtime epsilon calibration is performed.
+| What you know | Choice | What the fit varies |
+| --- | --- | --- |
+| The absolute flux of one source | **Absolute** | Distance in pc for a CV or luminosity distance in Mpc for an AGN. Fix it if known. |
+| The continuum slope and line strengths, with an unknown overall scale | **Relative** | One positive **Relative amplitude** multiplies the entire model. It cannot correct a wavelength-dependent calibration error. |
+| Only the profiles relative to the continuum | Load a continuum-normalised model | Distance and calibration are greyed out. The multiplier stays at 1. Use **linear** if you already divided both flux and errors. |
 
-### Drag-and-Drop Upload
+**Relative amplitude** starts at 1 with **Min** 0.01 and **Max** 100. Estimate **Value** by dividing the observed continuum by the predicted continuum in the same band, using linear fluxes. Adjust the bounds to cover the plausible ratios and check whether the fit reaches either limit.
 
-Open the **Observation file format** info accordion beneath the upload area for a short guide to the accepted format. It starts collapsed.
+The five bundled AGN composites default to **Relative** with linear or log models. Each combines many quasars, so its flux cannot give a distance to one source. The [SDSS composites](https://sdss2.org/dr7/products/value_added/index.php) retain their continuum slopes ([Reichard et al. 2003, §3.1](https://arxiv.org/pdf/astro-ph/0308508#page=5)). Choose **continuum-normalised** with a matching model only if you want to divide that slope out.
 
-The **Format guide** tab lists the format rules. The **CSV**, **TXT (spaces)**, **TXT (tabs)**, and **No headers** tabs each show a small synthetic example and a **Download example** button for that file.
+### Choose an optimiser
 
-CSV and TXT files must be UTF-8 text, with columns separated by commas, tabs, or spaces. Use case-insensitive `WAVELENGTH` and `FLUX` headers, with optional `ERROR`. Without headers, provide exactly two or three numeric columns in that order. Blank lines and lines beginning with `#` are allowed. The loader sorts rows by wavelength and does not convert units.
+**CMA-ES** explores several parameters together, starting with a spread of 20% of each search width. **Nelder-Mead** uses a derivative-free simplex with penalties outside the entered bounds. **L-BFGS-B** uses local gradients and explicit bounds. Compare restarts if the result depends on the initial values. To check one trial spectrum without optimising, use **Test NLL** in the playground.
 
-Uploads are validated before saving to `observation_files/`; an invalid upload does not replace an existing file. After a successful upload, the file list refreshes. Select any uploaded file in the dropdown and click **Delete Selected** to remove it; the list then refreshes again. This also works for malformed files already on disk. The button is disabled for an empty selection and for all bundled CV and AGN demos, which also cannot be overwritten by an upload.
+### Flux and errors
 
-The upload widget’s **Click to clear file** link also deletes the file successfully saved by that upload box and refreshes the observation list. It targets that upload even when a different observation is selected in the dropdown. Clearing a rejected upload leaves existing files and bundled demos untouched.
+Check the error band in **View Selected Spectrum** when the file includes **ERROR**. For missing, non-finite or non-positive uncertainties, Quick Fit estimates 5% of the continuum for observations and 2% for synthetic Sirocco spectra. Remove unwanted rows before uploading.
 
-File deletion is available even when no model is loaded or the selected file cannot be read.
+For **log**, positive fluxes use $\log_{10}F$. Non-positive fluxes use $\log_{10}(\max(|F|,10^{-30}))$. The error is divided by $\max(|F|,10^{-30})\ln 10$. **continuum-normalised** divides flux by a polynomial of degree at most five fitted in linear wavelength and flux, and errors by its absolute value.
 
-Quick Fit, Inference, Grid Inspector, and the Tier 3 benchmark picker use the same `observation_files/` directory within an installation. If another notebook is already open, reload it to see files added or removed elsewhere.
+The training spectra use a clipped quadratic in log wavelength and log flux. A broad trough can therefore have a different fitted continuum in the model and the observation. Inspect both sides of the line and check whether its depth changes when you widen the window.
 
----
+In **0.6.0** the model uses Fitzpatrick extinction with $R_V=3.1$ when available, the tilt $1+c_1\lambda/\lambda_{\max}$ and the scale $(100/d)^2$ for $d$ in pc. These corrections apply in linear flux. Quick Fit interpolates the model at the observed wavelengths. This leaves the instrumental resolution unchanged.
 
-## Test Grid Input
+## Outputs
 
-When **Test Grid** is selected, Quick Fit uses the loaded model's `grid_name` metadata to find the paired `*_testgrid_*` dataset from the shared grid registry.  For example, a model trained on `speculate_cv_no-bl_grid_v87f` maps to `speculate_cv_no-bl_testgrid_v87f`.
+The fit minimises
 
-Quick Fit then builds the selectable run list from `grid_run_lookup_table.parquet`:
+$$
+\chi^2=\sum_i\left(\frac{F_{\rm obs,i}-F_{\rm model,i}}{\sigma_i}\right)^2.
+$$
 
-- If `sirocco_grids/<test_grid_name>/` already contains the lookup table and spectra, those local files are used.
-- If the lookup table is missing, Quick Fit downloads it from the corresponding HuggingFace dataset repository under `sirocco-rt/<test_grid_name>`.
-- When a selected run file is not present locally, Quick Fit downloads only that spectrum from the same HuggingFace dataset, preferring `runN.spec.xz` and falling back to `runN.spec`.
+The playground's initial sliders are **Av** at 0 over 0–5, **Distance (pc)** at 100 over 10–1000 and **cheb_1** at 0 over −2 to 2. Their limits differ from the fit controls.
 
-The run selector chooses the test-grid spectrum, and the inclination selector chooses the `.spec` flux column using the grid registry's inclination mapping.  The loaded test-grid spectrum is converted into the same internal dataframe shape as an observation, with wavelength, flux, synthetic Sirocco uncertainty, continuum, and `sigma_source = synthetic_sirocco_continuum`.
+### Why does the playground give a different reduced χ²?
 
-The loaded-spectrum callout reports the selected run, inclination, point count, and the lookup-table ground truth values in emulator space.  Because these spectra are generated directly by Sirocco, Quick Fit fixes **Av = 0** and **Distance = 100 pc** by default in the parameter configuration when a test-grid spectrum is active.
+**Test NLL** in the playground reports $\chi^2/2+\tfrac12\sum_i\ln(2\pi\sigma_i^2)$ for the independent pixel errors. For a trial spectrum, the playground divides by the number of pixels alone. After a fit, the denominator is reduced by the number of free parameters, with a minimum of one. See [[Quick Fit — Stage 4 Results & Export]].
 
-The same callout includes an **Export ground truth to parameter playground** button.  Clicking it seeds the playground's physical sliders from the lookup-table truth and sets the synthetic nuisance defaults to **Av = 0**, **Distance = 100 pc**, and **cheb_1 = 0**.
+## Troubleshooting
 
-### Wavelength Range
+If the fit stops, check for wavelength overlap and a confirmed free distance. For a missing test spectrum, check the local files and access to the paired dataset.
 
-A range slider restricts the fitting window within the model's valid wavelength range.  Only data within this window is used for the chi-squared calculation.
+## References
 
-The **View Selected Spectrum** preview uses the same observation transform as the fit itself.  If the loaded spectrum includes an `error` column, the preview also shows a cyan uncertainty band after propagating those errors through the selected flux transform.
-
----
-
-## Flux Transform
-
-The **Observation Flux Transform** dropdown starts at `"linear"` (no
-transform). For a non-linear model it also offers the emulator's training
-scale, detected from model metadata or filename. Changing models never applies
-that transform automatically because the selected observation may already be
-pre-processed.
-
-| Scale | Transform applied to observation |
-|-------|----------------------------------|
-| **linear** | No change |
-| **log** | $f_{\text{obs}} \to \log_{10}(f_{\text{obs}})$, errors propagated as $\sigma \to \sigma / (|f| \ln 10)$ |
-| **continuum-normalised** | $f_{\text{obs}} \to f_{\text{obs}} / f_{\text{cont}}$ (power-law continuum estimate) |
-
----
-
-## Parameter Configuration
-
-The parameter configuration table lists all model parameters plus three **nuisance parameters**.
-
-### Grid Parameters
-
-For each physical parameter in the trained model:
-
-| Control | Description |
-|---------|-------------|
-| **Fix** | Lock at a single value (excluded from optimisation) |
-| **Value / Min / Max** | Uniform-prior start and hard optimizer support |
-| **Center / −2σ / +2σ** | Normal-prior mean and displayed uncertainty span |
-
-Generic parameter bounds come from the training grid's parameter extremes.
-For a recognised bundled observation, a trainable Inclination row instead
-loads its published Normal centre and ±2σ interval, or its published Uniform
-range. Quick Fit uses the displayed endpoints as bounded optimiser limits.
-
-### Nuisance Parameters
-
-| Parameter | Symbol | Default | Range | Description |
-|-----------|--------|---------|-------|-------------|
-| **Av** | $A_V$ | 0.0 | 0 – 2 | Dust extinction in magnitudes.  Applied via `fitzpatrick99` if the `extinction` package is installed; otherwise skipped.  Fixed by default for Test Grid data; free for Observation data |
-| **Distance (pc)** | $d$ | Observation-specific; otherwise 100 pc | Normal Center / −2σ / +2σ | Distance prior wrapper for the backend flux scale, using 100 pc as the reference distance. Fixed by default for Test Grid data and for continuum-normalised fits; free for Observation data |
-| **cheb_1** | $c_1$ | 0.0 | −0.5 – 0.5 | First-order Chebyshev polynomial coefficient for a multiplicative continuum correction.  Free by default |
-
-Unlike the full [[Inference Tool]], Quick Fit does **not** include GP covariance parameters (`log_amp`, `log_ls`).  The nuisance parameter set is intentionally minimal.
-
-The default **Fix** checkboxes follow the migration to including nuisance parameters in inference: **Test Grid** spectra fix `Av` and **Distance** (synthetic spectra have no extinction and share the 100 pc reference distance) while leaving `cheb_1` free, whereas **Observation** data leaves every nuisance parameter free.
-
-Quick Fit requires an explicit acknowledgement if **Distance (pc)** is left
-free before the fit starts. This confirms that **Center** is the target distance
-and the **−2σ / +2σ** fields describe its Normal uncertainty.
-
-The bundled files use the same distance and inclination values
-documented in [[Benchmark Suite — Tier 3 Observational Spectra]].
-
-> **Tip:** `cheb_1` is free by default.  Fix it if the flux transform already captures the continuum and you do not want the fit to add a residual tilt.
-
-> **Continuum-normalised fits:** Distance is fixed at 100 pc by default because the continuum transform removes the absolute flux scale needed for a physical distance estimate.  The resulting fit should be interpreted as shape-based.
-
----
-
-## Chi-squared MLE
-
-### Cost Function
-
-The optimiser minimises:
-
-$$\chi^2 = \sum_i \left( \frac{f_{\text{obs},i} - f_{\text{model},i}}{\sigma_i} \right)^2$$
-
-For the bundled observations, the catalogue values only prefill the
-parameter controls. A Normal row's displayed ±2σ interval is its finite search
-interval; a Uniform row uses its published Min/Max range. Quick Fit does not add
-a Gaussian penalty inside those bounds.
-
-The model spectrum is generated as:
-
-1. **Normalise** input parameters using the stored min-max scaler.
-2. **Predict** PCA weights via the NN ensemble mean (or grid interpolation).
-3. **Reconstruct** flux: $f = \mathbf{w} \cdot (\mathbf{E} \odot \sigma_f) + \mu_f$
-4. **Restore normalisation** from the saved per-spectrum normalisation factors, when present. For linear and continuum-normalised emulators the factor at off-grid parameters is interpolated in $\log_{10}$ space (geometric interpolation), because the mean flux varies by orders of magnitude across the log-spaced grid axes; interpolating it linearly systematically overshoots the continuum between grid nodes. Log-scale emulators store additive mean-log-flux offsets, which are already geometric in flux and are interpolated directly.
-5. **Convert to linear** — if the emulator was trained in log space, convert $f \to 10^{f}$ so that nuisance transforms are applied in linear flux space.
-6. **Apply extinction** (Av) if non-zero.
-7. **Apply Chebyshev correction** (cheb_1) if non-zero.
-8. **Apply distance scaling** with `log_scale = 2 ln(100 pc / distance)`. For continuum-normalised fits, Distance is fixed at 100 pc by default, so this scale is neutral.
-9. **Convert back** — if in log mode, convert back to $\log_{10}$ for comparison.
-10. **Interpolate** the model onto the observation’s wavelength grid.
-11. **Compute** spectral $\chi^2$ against the observation.
-
-> **Note:** Steps 4 and 8 ensure that nuisance parameters (extinction, scaling, Chebyshev tilt) are always applied multiplicatively in linear flux space, even when the emulator outputs $\log_{10}(f)$.  This avoids the mathematically incorrect application of multiplicative corrections in logarithmic space.
-
-### Optimiser Options
-
-| Method | Type | Notes |
-|--------|------|-------|
-| **CMA-ES** | Evolutionary strategy | Current default; population-based and robust for complex, multi-modal landscapes.  Requires the `cma` package (`pip install cma`).  Initial guess is set to the midpoint of bounds with $\sigma_0 = 0.5$. |
-| **Nelder-Mead** | Derivative-free simplex | Robust simplex search for moderate dimensions. Uses adaptive simplex. |
-| **L-BFGS-B** | Quasi-Newton (bounded) | Faster convergence on smooth surfaces; uses box bounds from Min/Max |
-
-**Max Iterations** defaults to 20000. **Restarts** defaults to 3; the first run uses the configured initial values, and later restarts begin from random points inside the active bounds.
-
-### Uncertainty Estimation
-
-**Ensemble errors** (NN only) — Each ensemble member is used as a *separate*
-emulator and the same MLE fit is re-run independently. The
-standard deviation of best-fit values across ensemble members quantifies model
-uncertainty.
-
-> **Note:** These are frequentist point estimates, not full posteriors.  For publication-quality uncertainties, use the [[Inference Tool]]'s MCMC (Stage 4).
+[[Quick Fit — Stage 1 Grid Selection & Configuration]] · [[Quick Fit — Stage 4 Results & Export]] · [[Training Tool]]

@@ -1,148 +1,93 @@
 # Commit Conventions
 
-Speculate uses [Conventional Commits](https://www.conventionalcommits.org/) with [python-semantic-release](https://python-semantic-release.readthedocs.io/) to automate versioning. The version number is determined entirely from your commit messages — **no manual version bumps needed**.
+Write a commit message that tells the next reader what changed and lets Speculate determine the release version.
 
 > ← Back to [[Developer Notes]]
 
 ---
 
-## Format
+## Overview
 
-```
-<type>(<optional scope>): <description>
+Choose the type by asking what changed for the reader or observer. Adding a new spectrum format is a `feat`. Correcting how Speculate reads the header is a `fix`. Explaining the format in the manual is `docs`.
 
-<optional body>
+Python Semantic Release uses the type to determine the version change. Use the rest of the subject to say what someone repeating an analysis needs to know.
 
-<optional footer>
-```
+## Availability
 
-## Commit Types
+| Mode | Where the change takes effect |
+| --- | --- |
+| Local install | Write the commit in the repository you changed. The application and the wiki have separate histories. |
+| HuggingFace Space | The Space receives a copy of the application through a GitHub workflow. A wiki commit updates documentation independently of the application release. |
 
-| Type | Version Bump | When to Use | Example |
-|------|-------------|-------------|---------|
-| `feat:` | **Minor** (0.X.0) | A new feature or capability | `feat: add benchmark comparison mode` |
-| `fix:` | **Patch** (0.0.X) | A bug fix | `fix: correct wavelength grid interpolation` |
-| `perf:` | **Patch** (0.0.X) | A performance improvement | `perf: speed up PCA diagonalisation` |
-| `docs:` | No release | Documentation only changes | `docs: update README installation steps` |
-| `chore:` | No release | Maintenance / dependency updates | `chore: update requirements.txt` |
-| `ci:` | No release | CI/CD workflow changes | `ci: add deployment timeout` |
-| `refactor:` | No release | Code restructuring (no behaviour change) | `refactor: extract grid loading into helper` |
-| `style:` | No release | Formatting, whitespace, etc. | `style: fix indentation in speculate.py` |
-| `test:` | No release | Adding or updating tests | `test: add regression test for emulator` |
-| `build:` | No release | Build system changes | `build: update Dockerfile base image` |
+## Workflow
 
-## Breaking Changes
+Start with a subject such as
 
-For changes that break backwards compatibility, add `!` after the type or include `BREAKING CHANGE:` in the commit footer:
-
-```
-feat!: change emulator file format to v2
-
-BREAKING CHANGE: Emulator files from v0.x are no longer compatible.
-Load them with the migration tool first.
+```text
+fix(inference): keep the first data row when a spectrum has no header
 ```
 
-> **Note:** While Speculate is at version `0.x.y`, breaking changes only trigger a **minor** bump (not major). This is controlled by the `major_on_zero = false` setting so we can iterate quickly during early development.
+Here `fix` tells us that existing behaviour was wrong, `inference` narrows down where to look, and the description says exactly what the observer would have noticed. The scope in parentheses is optional. A subject such as `docs: explain the observation file format` is equally valid.
 
-## Using Scopes
+### Choosing a commit type
 
-Scopes are optional but help categorise changes:
+The examples below illustrate how to write a subject. The version column gives the effect of an ordinary, non-breaking commit on its own in the **code repository**.
 
-```
-feat(training): add early stopping to emulator training
-fix(inference): handle missing observation file gracefully  
-perf(grid): cache PCA weight calculations
-docs(wiki): add developer notes page
-```
+| Type | Version change | When to use it | Example subject |
+| --- | --- | --- | --- |
+| `feat` | **Minor** | Users can do something new. | `feat(quick): fit a spectrum from the test grid` |
+| `fix` | **Patch** | An existing feature gave an incorrect result or failed. | `fix(inference): use the selected posterior median in the spectrum plot` |
+| `perf` | **Patch** | The same calculation runs faster or needs less memory. | `perf(inference): reuse the GP factors between likelihood evaluations` |
+| `docs` | None | Only the instructions or explanation changed. | `docs: explain how to install Speculate with uv` |
+| `chore` | None | Routine project maintenance, such as updating dependencies. | `chore: update the Python requirements` |
+| `ci` | None | A check or deployment job on GitHub changed. | `ci: check large files in pull requests to main` |
+| `refactor` | None | You reorganised the code while preserving its behaviour. | `refactor(grid): share the inclination lookup between notebooks` |
+| `style` | None | Only formatting or whitespace changed. | `style: tidy the indentation of the Home sidebar` |
+| `test` | None | You added or changed tests without changing the application. | `test: check that a headerless spectrum retains its first row` |
+| `build` | None | The way the software or container is built changed. | `build: use Python 3.12 in the Docker image` |
 
-Common scopes for Speculate: `training`, `inference`, `grid`, `inspector`, `benchmark`, `ui`, `docker`.
+**If two types fit**, consider what the previous release did. Restoring a missing wavelength bin is a `fix` even if most of the work involved reorganising the reader. A separate commit demonstrating the problem in a test would use `test`.
 
-## Multi-line Commits
+**Breaking changes** take precedence over the table. If an input, script or saved file will cease to work, add `!` before the colon, as in `feat(inference)!: …`, or use a `BREAKING CHANGE:` footer. Explain how to adapt the analysis. While Speculate is on `0.x.y`, a breaking change increments the minor version.
 
-For more context, use a commit body:
+### When the subject needs an explanation
 
-```
-fix(inference): correct MCMC chain convergence check
+Leave a blank line after the subject and describe the consequence. For example, a change to posterior reporting might read
 
-The previous Gelman-Rubin threshold was too strict for
-low-dimensional parameter spaces, causing false convergence
-warnings. Relaxed from 1.01 to 1.05.
-```
+```text
+fix(inference): evaluate the spectrum at the selected posterior centre
 
-## What Triggers a Release?
-
-When commits are merged into `main`:
-1. **python-semantic-release** scans all new commits since the last tag
-2. If any `feat:` commits exist → **minor** bump
-3. If only `fix:`/`perf:` commits exist → **patch** bump
-4. If only `docs:`/`chore:`/`ci:` etc. → **no release**
-5. The highest priority bump wins (feat > fix > no release)
-
-## Dev Branch Pre-releases
-
-Commits pushed to `dev` produce **release candidate** versions (e.g., `0.2.0-rc.1`). These are pre-release tags and don't affect the stable version on `main`.
-
----
-
-## Versioning Workflow
-
-```
-dev branch                          main branch
-    │                                    │
-    ├─ feat: add new feature             │
-    ├─ fix: bug fix          ──PR──►     ├─ merge commit
-    │                                    │   → semantic-release runs
-    │                                    │   → CITATION.cff metadata synced
-    │                                    │   → v0.2.0 tag created
-    │                                    │   → GitHub Release published
-    │                                    │   → HuggingFace Space synced
+For an asymmetric posterior the mean and median can differ.
+Use the same parameter values in the spectrum plot and in the
+exported Sirocco parameter file.
 ```
 
-### Where the Version Lives
+## Outputs
 
-| File | Purpose |
-|------|---------|
-| `pyproject.toml` (`project.version`) | Canonical version — updated by semantic-release |
-| `_version.py` (`__version__`) | Importable version for use in Python code |
-| `CHANGELOG.md` | Auto-generated changelog from commit messages |
-| `CITATION.cff` | Citation version and release date — updated before the release tag is created |
-| GitHub Releases | Auto-created with release notes |
+### What happens on a release?
 
-`CITATION.cff` is included in the semantic-release commit via the configured release build command, so the Git tag points at the same source tree that users download. The file does not store the release commit SHA because a commit cannot contain its own final hash; the Git tag is the stable pointer to the exact release commit.
+In a version such as `0.6.0`, a **minor** change increments the middle number and resets the final number to zero. A **patch** increments the final number. You can see both in the release history, from `0.5.0` to `0.6.0` and from `0.1.0` to `0.1.1` respectively.
 
-### Branch Strategy
+A push to `main` starts **Continuous Delivery**. The release tool examines the recognised commits since the previous release. It parses squash commits and ignores merge commits. If a patch and a minor change are both present, the minor change determines the release.
 
-| Branch | Purpose | Release Type |
-|--------|---------|--------------|
-| `main` | Stable releases, deployed to HuggingFace | Full releases (`0.2.0`) |
-| `dev` | Active development, testing | Pre-releases (`0.2.0-rc.1`) |
-| `feat/*`, `fix/*` | Feature/fix branches off `dev` | No releases |
+The [0.6.0 changelog](https://github.com/sirocco-rt/speculate/blob/v0.6.0/CHANGELOG.md) gives a real example. It lists a correction to the handling of posterior means and medians under **Bug Fixes**, and extended observation file support under **Features**. The preceding release was 0.5.0. Together the changes produced 0.6.0.
 
----
+A documentation-only change can appear in a changelog without causing a release by itself.
 
-## Python-Semantic-Versioning Authentication
+| Where to look | What you will find |
+| --- | --- |
+| `pyproject.toml` and `_version.py` | The project version and the value available from Python |
+| `CHANGELOG.md` | Changes grouped by release and type |
+| `CITATION.cff` | The release version and date written before tagging |
+| `v<version>` | The Git tag identifying the released source |
 
-The release workflow uses a **fine-grained Personal Access Token (PAT)** stored as the repository secret `SPECULATE_VERSIONING_BOT_TOKEN`. This token allows python-semantic-release to push version bump commits and tags directly to `main`, bypassing the branch protection ruleset.
+## Troubleshooting
 
-- The PAT is scoped to the `speculate` repository only, with **Contents: Read and Write** permission.
-- The token owner's account must have **Write** access to the repository (which satisfies the ruleset bypass).
-- Without the PAT, the workflow would use the default `GITHUB_TOKEN`, which is blocked by branch protection.
+- **The expected release is missing.** Check the final subject after squashing. Use lower-case types and a space after the colon. Although the version settings also list `Feat`, `Fix` and `Perf`, the pinned parser's allowed types are lower case. Use `fix:` for a correction.
+- **I pushed to `dev` and expected a release candidate.** The release configuration defines `rc` for this branch. Automatic runs of **Continuous Delivery** are triggered by pushes to `main`. The workflow also allows a manual run.
+- **The Space changed without a new version.** Synchronisation has its own triggers, including pushes to `main` and completion of **Continuous Delivery** on `main`.
+- **The release job cannot write to GitHub.** Check the job log and the repository secret `SPECULATE_VERSIONING_BOT_TOKEN`. TODO(verify): Check the release account's current permissions and branch protection exceptions.
 
-> **Token Expiry:** Fine-grained PATs expire according to their GitHub token settings. When this token expires, the release workflow cannot push version bump commits or tags. To renew it, generate a new fine-grained token at GitHub → Settings → Developer Settings → Fine-grained tokens, then update the `SPECULATE_VERSIONING_BOT_TOKEN` secret in the repository settings.
+## References
 
----
-
-## Quick Reference
-
-```bash
-# Good commits ✓
-git commit -m "feat: add GP diagnostic plots to training notebook"
-git commit -m "fix: handle NaN values in spectral data"
-git commit -m "docs: update installation guide for conda"
-git commit -m "chore: pin numpy version in requirements.txt"
-
-# Bad commits ✗ (won't trigger correct versioning)
-git commit -m "updated stuff"
-git commit -m "WIP"
-git commit -m "fixed bug"
-```
+[Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) · [Speculate release settings](https://github.com/sirocco-rt/speculate/blob/main/pyproject.toml) · [Continuous Delivery](https://github.com/sirocco-rt/speculate/blob/main/.github/workflows/release.yml) · [[Developer Notes — Editing Documentation]]

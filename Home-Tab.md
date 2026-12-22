@@ -1,72 +1,43 @@
 # Home Tab
 
-The landing tab inside the Speculate app: confirms which deployment is running and routes to the rest of the suite.
+Check which tools you can use and open a notebook from the left sidebar.
 
 ---
 
 ## Overview
 
-The Home tab is the first page shown when Speculate launches. Its job is
-twofold: it presents a short orientation to each tool in the suite, and
-it acts as the router (via the left sidebar) between every notebook in
-the app. Whether the full sidebar is exposed depends on the deployment
-mode — the hosted HuggingFace Space deliberately restricts the visible
-tools, while a local install exposes everything.
-
-A mode callout at the top of the page makes the deployment explicit:
-**Local Mode Active** indicates the full tool suite, **HuggingFace Space
-Mode Active** indicates the restricted hosted layout (and is also shown
-when a local install is simulating hosted routing for development).
+If you and a colleague open Speculate and see different lists of tools, look at the banner on Home first. **Local Mode Active** means the full set is available. **HuggingFace Space Mode Active** explains why four of the names appear under **Locked Tools**. Home opens at `/`.
 
 ## Availability
 
-| Mode | Sidebar routes |
-|------|----------------|
-| **Local install** | `/`, `/downloader`, `/inspector`, `/training`, `/inference`, `/quickfit`, `/benchmark` |
-| **HuggingFace Space** | `/`, `/inspector`, `/quickfit` |
+| Mode | Links on Home |
+| --- | --- |
+| Local install | Home `/`, Model Downloader `/downloader`, Grid Inspector `/inspector`, Training Tool `/training`, Inference Tool `/inference`, Quick Fit `/quickfit`, Benchmark Suite `/benchmark` |
+| HuggingFace Space | Home `/`, Grid Inspector `/inspector` and Quick Fit `/quickfit` |
 
-Local installs additionally expose a **HuggingFace Space Mode** dev
-switch (to simulate hosted routing) and a **System Resources** switch
-(CPU, GPU, and memory bars).
+## Workflow
 
-## What The Page Shows
+1. Check the banner. On the Space, **Locked Tools** lists the four tools that require a local session.
+2. If you have a spectrum to fit, open [[Quick Fit]] for an estimate or [[Inference Tool]] for a posterior. If you first want to see which lines change with viewing angle, open [[Grid Inspector]].
+3. On a new local installation, a tool can open with an empty model list. Use [[Model Downloader]] to supply the model or grid you need. A missing file and a locked tool have different remedies.
 
-- A short description of each notebook in the suite.
-- A mode callout: **Local Mode Active** or **HuggingFace Space Mode
-  Active**.
-- A note explaining that only lightweight tools should be used on the
-  hosted Space.
+The links below the tools open the Speculate and Sirocco repositories and documentation.
 
-## Sidebar Structure
+## Controls
 
-The sidebar starts with the active **Speculate tools** routes, then
-links out to the Speculate and Sirocco repositories and wikis. In hosted
-mode, locked tools remain visible as unavailable text so users can see
-which workflows require a local install.
+- **HuggingFace Space Mode** is off by default and appears only on a local installation. Switch it on to preview the hosted Home sidebar and banner. This setting applies to Home. It does not change the server's routes.
+- **System Resources** starts off in both modes. Switch it on to display CPU and RAM use. The default refresh interval is 10 seconds.
 
-## Hosted-Mode Restrictions
+The switches in Grid Inspector and Quick Fit act independently of Home. Turning on Space mode in Grid Inspector retrieves data from the Hub. Turning it on in Quick Fit can download missing models to the local cache. Leave the Quick Fit switch off to train from a local grid.
 
-The hosted Space is deliberately constrained by available CPU, GPU, and
-memory:
+## Outputs
 
-- **Grid Inspector** streams or reads spectra for inspection.
-- **Quick Fit** supports lightweight pretrained-model inference only.
-- **Model Downloader**, **Training Tool**, **Inference Tool**, and
-  **Benchmark Suite** are locked.
+The CPU bar shows utilisation. The RAM and GPU bars show how much memory is in use. For example, a nearly full GPU bar means little memory is available for a new calculation, even if the device is doing very little arithmetic. Compare the available memory with the estimates in [[Training Tool]]. GPU bars appear only for devices that respond to `nvidia-smi`.
 
 ## Troubleshooting
 
-- **A tool is missing from the sidebar.** You are in hosted mode, or
-  local development mode is simulating hosted routing.
-- **You need training or benchmarking.** Switch back to local mode or
-  use a local install.
-- **Only documentation and repository links are visible.** Confirm the
-  app finished loading and the sidebar is expanded.
+If the sidebar shows **Locked Tools**, turn off the local preview. If the switch is absent on your own machine, check whether the environment variable `SPACE_ID` is present. Even an empty value selects Space mode. On the Space, follow [[Installation]] to use the other tools locally.
 
 ## References
 
-- `app.py` and `speculate_runtime.py` — routing and deployment-mode
-  logic.
-- [[Installation]] — how to start a local install.
-- [[Quick Start|Quick-Start]] — first session walkthrough.
-
+[[Home]] · [[Quick Start|Quick-Start]]

@@ -1,7 +1,6 @@
 # Benchmark Suite — Tier 1 Grid Reconstruction
 
-Measure how well the emulator reconstructs spectra on both its training grid
-and an independent paired test grid.
+Measure how much spectral structure is lost in PCA and how much error the GP adds.
 
 > ← Back to [[Benchmark Suite]]
 
@@ -9,133 +8,81 @@ and an independent paired test grid.
 
 ## Overview
 
-Tier 1 isolates emulator quality from inference. It contains two related
-reconstruction tests:
+**Leave-one-out prediction (LOO)** withholds one training spectrum's weights at a time. The Gaussian process predicts them from the others, using the existing PCA basis and fitted GP parameters.
 
-1. **Training grid:** analytical leave-one-out (LOO) cross-validation, with
-   the PCA truncation floor and GP interpolation error reported separately.
-2. **Test grid:** direct reconstruction at the known coordinates of independent
-   test-grid spectra, again separating the PCA-only projection from the final
-   PCA-plus-GP prediction.
+**Independent reconstruction** uses separate Sirocco runs. The GP predicts each spectrum from the inputs in the test grid's lookup table. No parameters are adjusted to improve the match.
 
-The training-grid runner uses the closed-form leave-one-out identities of the
-trained GP rather than re-fitting. The independent test-grid calculation uses
-the GP predictive mean at each lookup-table truth coordinate and does not run
-MLE or MCMC. It produces both publication-facing scalar metrics (PCA explained
-variance, aggregate Q², mean NLPD, LOO flux RMSE) and the per-component /
-per-spectrum arrays that the live viewer uses for interactive exploration.
+## Availability
 
-Use Tier 1 as a fast first check after training and as a regression
-baseline when iterating on PCA rank or kernel choice.
+| Mode | Access |
+| --- | --- |
+| Local install | Requires the matching processed grid. A local test grid enables independent reconstruction. |
+| HuggingFace Space | The Benchmark Suite is locked. |
 
-## Current Metrics
+## Workflow
 
-Tier 1 currently reports these scalar summaries when available:
+1. Select the GP **Emulator** and **Tier 1**. Check **Grid (Tier 1)**. The matching `_grid_` file in `Grid-Emulator_Files/` has the same preprocessing settings as the emulator, without the PCA count.
+2. For the independent check, confirm **Test Grid (Tier 1 RMSE / Tier 2)**. The paired directory needs `grid_run_lookup_table.parquet` and local `run<number>.spec` or `.spec.xz` files.
+3. If the model includes [[CV boundary-layer axis 7 or 8|Grid-Inspector-—-Available-Grids]], use the training-grid PCA and LOO checks in 0.6.0. All 50 published test runs supply values outside the GP input range, so neither independent RMSE curve is available.
+4. Click **Run Benchmark**. Compare the PCA-only and GP curves where the lines of interest lie. A trainable inclination uses every raw angle inside the trained limits. A fixed-angle model uses its own angle.
 
-| Metric | What it summarises |
-|--------|---------------------|
-| **PCA explained variance** | Fraction of flux variance captured by the retained PCA basis |
-| **Aggregate Q²** | Pooled leave-one-out predictive $R^2$ across PCA components |
-| **Mean NLPD** | Mean leave-one-out negative log predictive density |
-| **Std. residual mean / variance** | Calibration summary of standardised weight residuals |
-| **PCA RMSE (median / 95th)** | Flux-space truncation floor from PCA alone |
-| **LOO flux RMSE (median / 95th)** | Total leave-one-out reconstruction error after PCA plus GP |
-| **Test-grid PCA RMSE (median)** | PCA-only projection floor across independent spectra |
-| **Test-grid GP RMSE (median)** | Final GP reconstruction error across independent spectra |
-| **Test-grid spectra** | Number of independent spectra contributing to the test-grid envelope |
-| **Max fractional residual** | Worst pixel-wise relative mismatch across the tested spectra |
-| **Tier 1 runtime** | Wall-clock runtime for the benchmark helper |
-| **Emulator Accuracy Score (EAS)** | Convenience viewer score combining PCA EV and LOO median RMSE |
+## Controls
 
-NLPD is useful only when comparing runs with the same PCA rank and weight scaling. Across different PCA ranks, the PCA weight scale changes, so Q², RMSE, and visual overlays are safer diagnostics.
+In the live reconstruction explorer, **Grid point index** starts at 0. Compare the original, PCA and leave-one-out (LOO) spectra and the propagated ±2σ band. **Add mean spectrum to individual components** starts off.
 
-The viewer also consumes per-component and per-spectrum arrays such as:
+## Outputs
 
-- `loo_rmse_per_comp`
-- `q2_per_comp`
-- `nlpd_per_comp`
-- `loo_std_resid`
-- `loo_decorr_resid`
-- `pca_per_wl_rmse`
-- `loo_per_wl_rmse`
-- `test_pca_per_wl_rmse`
-- `test_model_per_wl_rmse`
+| Measure | Interpretation |
+| --- | --- |
+| PCA explained variance | Fraction of the standardised training variance captured by the retained components |
+| Aggregate Q² | One minus the sum of component LOO mean squared errors divided by the sum of component weight variances. A negative value indicates worse performance than the mean predictor. |
+| Mean NLPD | Average negative log predictive density of the omitted weights. Compare like PCA ranks and weight scales. |
+| Standardised residuals | Compare the histogram and ordinary and decorrelated quantile plots with a standard normal distribution. |
+| Training RMSE | Median and 95th percentile of the per-spectrum errors for PCA alone and for LOO prediction |
+| Test RMSE | Median per-spectrum errors and wavelength-dependent errors for the PCA projection and direct GP prediction |
 
-## Key Formulas
+### Why are there two curves?
 
-Tier 1 is driven by the analytical leave-one-out identities returned by `emu.loo_cv(...)`.
+The **PCA-only** curve measures how much information the retained basis loses when reconstructing the independent spectra. Each spectrum supplies its own weights by projection onto the basis.
+
+The **model** curve uses weights predicted by the GP from the physical parameters. Its errors include both the limitations of the basis and the uncertainty in predicting the weights.
+
+Read the curves at a wavelength of interest. Their vertical separation is a useful diagnostic, but subtracting two root mean square errors does not isolate a separate GP error. Both curves measure the size of a residual, and squaring has removed the sign.
+
+### Decide what to change
+
+| What you see | Next check |
+| --- | --- |
+| The PCA-only curve peaks at a line you need | The retained basis already loses structure there. Compare another PCA count with the same band and smoothing. |
+| The PCA-only error is small but the GP curve rises at that line | Compare per-component Q² and the GP weight plots in [[Training Tool]]. Test a different kernel or optimiser on the same cases. |
+| Standardised LOO residuals have variance above one | The weight errors are larger than predicted on average. Below one, the predicted errors are comparatively wide. Inspect the quantile plots for outlying components. |
+| Most spectra fit well but a few have large residuals | Check the 95th percentile as well as the median. Select an affected **Grid point index** to see which features dominate. |
+
+### How the plotted quantities are calculated
+
+For component $k$, let $A_k$ be the inverse training covariance and $w_k$ the training weights. At grid point $i$ the LOO prediction and variance are
 
 $$
-\mu_{-i,k} = w_{i,k} - \frac{[K_k^{-1}\mathbf{w}_k]_i}{[K_k^{-1}]_{ii}}, \quad \sigma^2_{-i,k} = \frac{1}{[K_k^{-1}]_{ii}}
+\mu_{-i,k}=w_{ik}-\frac{(A_k w_k)_i}{(A_k)_{ii}},\qquad
+\sigma^2_{-i,k}=\frac{1}{(A_k)_{ii}}.
 $$
 
-The viewer's convenience score is currently:
+The reconstructed spectrum in PCA preprocessing units is $\hat f=w(E\odot\sigma_f)+\mu_f$, where $E$ contains the eigenspectra and $\mu_f,\sigma_f$ are the per-pixel training mean and standard deviation. At wavelength bin $j$ the plotted error is
 
 $$
-\mathrm{EAS} = 100 \times \mathrm{clamp}(\mathrm{PCA\ EV}, 0, 1) \times \max(0, 1 - \mathrm{LOO\ flux\ RMSE}_{\mathrm{median}}).
+\mathrm{RMSE}_j=\sqrt{\frac{1}{N}\sum_i(f_{ij}-\hat f_{ij})^2}.
 $$
 
-This is a notebook summary score, not a proper scoring rule. EAS can be low because the PCA basis is inadequate, because GP interpolation is poor, or because LOO flux RMSE is above 1; inspect the component-level diagnostics before treating the score as a diagnosis.
+For these errors, each spectrum has its own band mean divided out, or subtracted for log flux. The live explorer restores the original factors for display. Use the independent curves to assess shape recovery. To check absolute brightness, compare the predicted and simulated flux levels separately. See **What does normalisation before PCA preserve?** in [[Training Tool]].
 
-Flux-space reconstruction uses the same PCA inverse transform as the training and inference tools,
-
-$$
-f = w \cdot (E \odot \sigma_f) + \mu_f.
-$$
-
-For the test-grid panel, the plotted value at wavelength bin $j$ is the
-root-mean-square over all independent spectra,
-
-$$
-\mathrm{RMSE}_j =
-\sqrt{\frac{1}{N_{\mathrm{test}}}\sum_i
-\left(f_{ij}^{\mathrm{test}}-\hat{f}_{ij}\right)^2}.
-$$
-
-The blue curve uses PCA weights obtained by directly projecting each true test
-spectrum through the stored PCA basis. It therefore shows PCA reconstruction
-error by itself. The red curve uses emulator-predicted weights at the same
-test-grid truth coordinates and shows the total reconstruction error. Both
-curves use the same spectra, preprocessing, and wavelength bins.
-
-## Viewer Diagnostics
-
-The current benchmark viewer exposes these Tier 1 diagnostics when the relevant arrays are available:
-
-- **EAS card** with PCA EV, aggregate Q², and LOO median RMSE
-- **summary table** of the scalar metrics
-- **per-component charts** for LOO RMSE, Q², and NLPD
-- **residual histogram** plus **Q-Q** and **decorrelated Q-Q** plots
-- **Training Grid Per-Wavelength RMSE Envelope** comparing PCA-only and full LOO error
-- **Test Grid Per-Wavelength RMSE Envelope** comparing PCA-only projection and direct GP reconstruction error on independent spectra
-- **worst- and best-reconstructed spectra** panels
-- **interactive reconstruction explorer** with original, PCA, and LOO traces plus the propagated ±2σ LOO band
-- **cumulative component reconstruction** and per-component weight-error diagnostics during live runs
-
-## Behind The Scenes
-
-`run_tier1(emu, grid_path, test_grid_path, grid_name)` keeps large arrays under
-the `_arrays` key so they stay available for the live viewer but are excluded
-from the saved JSON report. Saved reports keep the scalar summaries, while live
-notebook state can additionally support both per-wavelength envelopes, the
-interactive explorer, best/worst spectra panels, and reconstruction overlays.
-
-The paired test-grid directory and its lookup table must be present locally.
-The benchmark does not silently download a full test grid. All raw `.spec`
-inclinations inside the trained emulator's inclination bounds are included for
-a trainable-inclination model; a fixed-inclination emulator uses its configured
-angle.
+The **Emulator Accuracy Score** combines explained variance $V$ and median LOO RMSE $R$ as $100\max(0,\min(1,V))\max(0,1-R)$. This score uses the training grid. A high percentage does not tell you the fraction of independent spectra that pass a test, or the probability that a fitted parameter is correct.
 
 ## Troubleshooting
 
-- **EAS is missing**: re-run Tier 1 with the grid path available so flux-space metrics can be computed.
-- **Only summary metrics appear in a saved report**: the large live arrays were intentionally not serialised into JSON.
-- **The test-grid envelope is unavailable**: ensure the paired local `*_testgrid_*` directory contains both `run*.spec` files and `grid_run_lookup_table.parquet`, then re-run Tier 1.
-- **LOO error is much larger than PCA error**: the GP interpolation is contributing more error than the PCA truncation floor.
-- **The ±2σ band misses the original spectrum**: the LOO variance is probably underestimating uncertainty for that case.
+If you have only a downloaded emulator, extract the training grid, restore the settings with **Load Existing Emulator** in [[Training Tool]] and use **Test PCA Reconstruction** to build the matching processed file. Check the displayed grid path before running.
+
+A saved report retains component statistics but omits the full reconstruction arrays. Run Tier 1 again for the explorer and wavelength curves. If the test panel is absent, check for the CV boundary-layer limitation in step 3 before checking the paired directory, lookup table and matched run files.
 
 ## References
 
-- Bastos, L. S. & O'Hagan, A. (2009). "Diagnostics for Gaussian Process Emulators." *Technometrics*, 51(4), 425–438.
-- Rasmussen, C. E. & Williams, C. K. I. (2006). *Gaussian Processes for Machine Learning*. MIT Press. §5.4.2.
-- Gneiting, T. & Raftery, A. E. (2007). "Strictly Proper Scoring Rules, Prediction, and Estimation." *JASA*, 102(477), 359–378.
+[[Training Tool]] · [[Benchmark Suite — Tier 2 Parameter Recovery]]

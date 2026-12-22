@@ -1,6 +1,6 @@
 # Quick Fit — Stage 1 Grid Selection & Configuration
 
-Decide whether Quick Fit will load a pretrained model or build a new lightweight surrogate from a local Sirocco grid.
+Choose a saved model or specify which spectra and parameters to use for training.
 
 > ← Back to [[Quick Fit]]
 
@@ -8,70 +8,81 @@ Decide whether Quick Fit will load a pretrained model or build a new lightweight
 
 ## Overview
 
-Stage 1 is a router. It exposes two paths: load a pretrained Quick Fit
-NPZ from `Grid-Emulator_Files/` and skip directly to inference, or pick
-a local Sirocco grid and configure the preprocessing for a new training
-run. The HuggingFace Space supports only the pretrained-model path; the
-local training controls are hidden there.
+There are two starting points. If a colleague gives you a Quick Fit file, the principal components, wavelength grid and prediction method are already in it. You can go directly from selecting that file to fitting a spectrum. If you have the Sirocco runs themselves, you can decide which part of the library to use to build a model.
 
-If training locally, this stage also fixes every preprocessing decision
-that propagates through the rest of the workflow: which grid axes are
-emulator inputs, the wavelength window, the flux scaling, optional
-Gaussian smoothing, the PCA dimension, the surrogate type (neural network
-or linear grid interpolation), and ensemble / Optuna toggles for the
-neural-network path.
+The important distinction is between a decision you make **once for the model** and a decision you can make **afresh for each observation**.
+
+## Availability
+
+| Mode | Access |
+| --- | --- |
+| Local install | Use either route. |
+| HuggingFace Space | Choose a cached pre-trained model. The raw grid and training settings are hidden. |
 
 ## Workflow
 
-1. **Select a pretrained model** if you want inference only, or choose a **local grid** to train a new Quick Fit model.
-2. **Choose the active parameters** for the local training path.
-3. **Set wavelength range, flux scale, smoothing, and PCA size**.
-4. **Choose the model type**: neural network or linear grid interpolation.
-5. **Optionally enable ensemble mode and Optuna search** for the neural-network path.
+### Load a saved model
+
+Open **Load Pre-trained Quick Fit Model**. Choose **NN** for one neural network, **NN-Ensemble** for separate member refits or **GridInterp** to interpolate between neighbouring simulations. The filename guide in [[Model Downloader]] explains the parameter numbers, scale and wavelength limits.
+
+Go to [[Quick Fit — Stage 3 Inference]]. Check **Scale** and **Wavelength** under **Model Loaded** and look for the axes you need in **Parameter Configuration**. If you see **Fixed Inclination**, every prediction uses that angle. Choose another model if you want to fit it.
+
+### Train from a local grid
+
+1. Leave the pre-trained selector at **— None —**. **Train from Raw Grid** prefers `speculate_cv_no-bl_grid_v87f` if present, otherwise the first available grid.
+2. Use **Select parameters to include** to vary the physical axes and inclination. The default includes every axis in the table below. Remove inclination to show **Fixed Inclination**, initially 55°.
+3. Choose the preprocessing and **Model Type**. Click **Test PCA Reconstruction** to check the retained variance, then go to [[Quick Fit — Stage 2 Model Training]].
 
 ## Controls
 
-| Control | What it does |
-|---------|---------------|
-| **Pre-trained model selector** | Loads an existing Quick Fit NPZ and skips local training setup |
-| **Grid selector** | Chooses one of the known local Sirocco grid families in `sirocco_grids/` |
-| **Parameter multiselect** | Chooses which grid axes are used as model inputs |
-| **Min / Max Wavelength** | Restricts the spectral window used in PCA and training |
-| **Flux Scale** | Chooses `linear`, `log`, or `continuum-normalised` preprocessing |
-| **Smooth Spectra (Gaussian σ=2)** | Applies a Gaussian smoothing pass with `σ = 2` pixels before PCA |
-| **PCA Components** | Sets the retained PCA dimension |
-| **Test PCA Reconstruction** | Runs the current configuration through the PCA test path |
-| **Model Type** | Switches between **Neural Network** and **Grid Interpolation (Linear)** |
-| **Ensemble** | Trains multiple neural-network members for spread-based uncertainty |
-| **Optuna Search** | Runs the current fixed Optuna search routine before neural-network training |
+| Grid | Physical axes | Full inclination axis |
+| --- | --- | --- |
+| CV without boundary layer | 1–6 | 11 |
+| CV with boundary layer | 1–8 | 11 |
+| AGN | 1–8, with AGN-specific meanings | 10 |
 
-## Parameter Map
+See [[Grid Inspector — Available Grids]] for physical values and angles. Keep the axes you want to fit or fix to target-specific values. Removing an axis during training uses its grid default for every prediction. To test several possible inclinations, keep the full inclination axis and set **Fix** separately in Stage 3.
 
-Quick Fit currently exposes these parameter indices:
+| Control | Initial setting and alternatives |
+| --- | --- |
+| **Min Wavelength (Å)** and **Max Wavelength (Å)** | 850 and 1850. Each accepts 800–8000 in 1 Å steps. |
+| **Flux Scale** | **linear**, with **log** and **continuum-normalised** available |
+| **Smooth Spectra** | Off. Gaussian σ = 2 pixels when enabled. |
+| **PCA Components** | 10, adjustable from 2 to 30 |
+| **Model Type** | **Neural Network** or **Grid Interpolation (Linear)**. Neural Network is the default. |
+| **Ensemble** and **Optuna Search** | Both off. Visible only for a neural network. |
 
-| Index | Name |
-|-------|------|
-| 1 | `disk.mdot` |
-| 2 | `wind.mdot` |
-| 3 | `KWD.d` |
-| 4 | `KWD.mdot_r_exponent` |
-| 5 | `KWD.acceleration_length` |
-| 6 | `KWD.acceleration_exponent` |
-| 7 | `Boundary_layer.luminosity` |
-| 8 | `Boundary_layer.temp` |
-| 11 | `Inclination` |
+### Should I train at a fixed inclination?
 
-Parameters 7 and 8 appear only for boundary-layer grids.
+Use **Fixed Inclination** when you need a single viewing angle available in the Sirocco file. This reduces the number of spectra used in training.
 
-## Behind The Scenes
+Keep an inclination axis if your measured angle lies between the available columns or if its uncertainty matters. In Stage 3, enter the angle and tick **Fix** to hold it constant, or leave it free to explore its allowed range. The same trained model supports both choices.
 
-- Local training uses the Speculate grid-interface classes for the supported Sirocco grids.
-- The grid dropdown defaults to `speculate_cv_no-bl_grid_v87f` when it is present under `sirocco_grids/`.
-- HuggingFace mode is a real routing restriction, not just a UI hint: the notebook hides the local training path there.
-- The PCA test path uses the same processed-grid configuration that Stage 2 later consumes for training.
+The distinction also applies to wavelength. Training on a broad band allows you to fit a smaller part of it later. Expanding the fitting window beyond a trained boundary requires a different model.
+
+### Choose the model type
+
+| If you want to… | Setting | Consequence |
+| --- | --- | --- |
+| Interpolate between neighbouring simulations | **Grid Interpolation (Linear)** | Requires every combination of the selected axes. There are no network epochs or member refits. |
+| Train one predictor on the full grid | **Neural Network** with **Ensemble** off | The final network uses every row. Use the independent test grid to check predictions between training points. |
+| Measure sensitivity to the network | Enable **Ensemble** | Trains three members and adds separate member refits during inference. |
+| Search for network settings | Enable **Optuna Search** | Adds 30 trials before the final training. Use this when you can afford the additional training runs. |
+
+### Choose the band and flux scale
+
+Choose **linear** or **log** to retain the continuum slope. Use **continuum-normalised** to measure line profiles relative to the local continuum. Dividing out the continuum removes the absolute brightness information that would otherwise constrain distance.
+
+For a narrow line, compare smoothed and unsmoothed spectra in [[Grid Inspector]] before training. The smoothing width is measured in simulation pixels. Check the instrumental resolution of your observation separately. Leave space for the continuum and the 10 Å excluded at each end in Stage 3.
+
+## Outputs
+
+The PCA test builds or reuses a processed grid under `Grid-Emulator_Files/` and reports the explained variance and component count. The grid filename includes the fixed angle when applicable. Changing the component count alone lets you repeat the test on the same processed spectra. Changing the wavelength interval or smoothing selects a different processed grid.
 
 ## Troubleshooting
 
-- **No raw grid appears**: Quick Fit expects a supported local dataset under `sirocco_grids/`.
-- **Only pretrained models are available**: you are in hosted mode, or a local install is simulating hosted mode.
-- **The parameter list looks shorter than expected**: boundary-layer parameters only appear for BL grids, and inclination is currently exposed through index 11.
+If you cannot select a raw grid locally, clear the pre-trained choice and check the Space mode switch. Use [[Model Downloader]] to extract a registered production grid into `sirocco_grids/`.
+
+## References
+
+[[Training Tool]] · [[Quick Start]]

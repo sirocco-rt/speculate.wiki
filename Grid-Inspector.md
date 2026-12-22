@@ -1,112 +1,78 @@
 # Grid Inspector
 
-Browse raw Sirocco spectra by run, inclination, and parameter value before committing to training, inference, or any quantitative fit.
+Compare Sirocco calculations and see how a change in viewing angle or wind parameters affects the spectrum.
 
 ---
 
 ## Overview
 
-The Grid Inspector is the visual entry point to a Sirocco grid. It exposes
-the lookup table, the per-run `.spec` files, and any observational CSV or TXT files
-under `observation_files/` through a single Altair plot. You can step
-through runs, jump to a specific parameter combination, change the
-inclination column, crop the wavelength window, switch flux scaling, pin
-several runs for side-by-side comparison, and overlay observed spectra.
+A single Sirocco calculation can give you a dozen different spectra. The wind has the same density and velocity structure in each of them. What changes is the observer's line of sight.
 
-It works both for verification — confirming that a downloaded dataset is
-intact and covers your wavelength range — and for exploration, e.g.
-investigating how a single parameter changes the emergent spectrum across
-the grid. For a summary of the supported datasets, see
-[[Grid Inspector — Available Grids]].
+In Grid Inspector you can keep one spectrum on the plot while you change the inclination. You can also hold the inclination fixed and change the wind. It is worth trying both experiments before deciding which parameters to vary in a fit.
 
 ## Availability
 
-| Mode | Data source |
-|------|-------------|
-| **Local install** | Reads extracted spectra from `sirocco_grids/<dataset>/`. Falls back to fetching a missing lookup table from HuggingFace. |
-| **HuggingFace Space** | Lists all registry-backed CV/AGN production and test grids, streams `runNNN.spec.xz` archives on demand, and caches them for the current session. |
+| Mode | Where the spectra come from |
+| --- | --- |
+| Local install | **Select Local Grid** lists non-hidden directories in `sirocco_grids/`. It starts on the first one found. The inspector reads extracted `run*.spec` files and tries to fetch a missing lookup table from HuggingFace. |
+| HuggingFace Space | **Select Grid Dataset** starts on `speculate_cv_bl_grid_v87f`. The list includes registered production and test grids. Spectra are retrieved on demand. |
 
 ## Workflow
 
-1. Select a grid (local directory or hosted dataset ID).
-2. Pick a run by sliding through the lookup table or by setting the
-   parameter dropdowns to the value you want.
-3. Choose an inclination, a wavelength window, and a flux scaling.
-4. Pin any spectra you want to compare against the current one.
-5. (Optional) Upload or select an observation CSV or TXT to overlay it on the
-   plot.
+### Compare viewing angles
+
+1. Choose a grid and expand **Grid loaded** to check its parameters and observer angles.
+2. Choose a **Run File Index** and an **Inclination Angle**. Set **Wavelength Range (Å)** to include the line and the continuum on either side.
+3. Click **Pin Grid Spectrum**. Leave **Show Fixed Spectra** on and change the inclination. Both spectra now come from the same calculation.
+4. Use **linear** to compare flux at 100 pc. Switch **Flux Scale** to **continuum-normalised** to compare the contrast of each line against its local continuum. Keep the wavelength limits fixed because they determine the continuum fit.
+
+![At 30° the peak near 1243 Å has the highest flux. At 80° it stands furthest above the local continuum.](images/inclination.png)
+
+*The same wind seen at three inclinations. Near 1243 Å the continuum fades more rapidly with inclination than the emission peak. The lower panel shows why a line can appear more prominent in a fainter spectrum.*
+
+The spectra come from `run364.spec` in `speculate_cv_no-bl_grid_v87f` with **Smooth Data** on. Each panel shows flux density or a flux ratio at each wavelength. Measuring the integrated line flux requires subtracting the continuum and integrating across the profile.
+
+### Change a physical parameter
+
+Pin the current spectrum and keep the angle fixed. Change one value in the parameter menus. The inspector finds runs with that value and favours matches to the remaining parameters in column order. On a grid with missing combinations, another parameter may have moved as well. Check the other values before attributing a change in the profile to the parameter you chose.
+
+### Add an observation
+
+For your own data, check **Observation file format** or see **File format** in [[Quick Start]]. Use a distinct filename. A valid upload replaces an earlier file of the same name. **Clear** deletes the file saved by the upload box, even if you have since selected another observation.
+
+Choose **Select Observational Spectrum** and tick **Show Observational Spectra**. A linear overlay shows the model at 100 pc and the observed flux as supplied. Use [[Quick Fit]] or [[Inference Tool]] to include a distance correction.
+
+In the **development version**, an AGN grid initially selects the HiBAL composite (`AGN:hibal_qso_composite.csv`) if present, otherwise the first available file.
 
 ## Controls
 
-| Control | Effect |
-|---------|--------|
-| **Grid selector** | Chooses a local grid directory or a hosted dataset ID |
-| **Run File Index** | Slider plus direct integer input for stepping through the lookup table |
-| **Parameter dropdowns** | Jump to the nearest valid run matching the chosen parameter value |
-| **Inclination Angle** | Selects which inclination column to read from the `.spec` file |
-| **Wavelength Range** | Crops the plotted spectrum (the outermost 10 Å of the raw range are excluded by default) |
-| **Flux Scale** | Toggles between `linear`, `log`, and `continuum-normalised`|
-| **Display toggles** | Show or hide the current spectrum, pinned spectra, observation overlay, grid lines, Gaussian smoothing (`σ = 2`), and dimensionless mode |
-| **Pin Grid Spectrum / Clear All** | Adds `(run, inclination)` to the comparison set, or empties it |
-| **Observation upload / selector** | Uploads or selects a CSV or TXT from `observation_files/`. Bundled `CV:`/`AGN:` demonstrations are shown only for the matching selected grid family; untagged uploads remain available for every grid. |
-| **Delete Selected** | Removes the selected upload and refreshes the list. Bundled CV and AGN demos are protected. |
+| Control | How to use it |
+| --- | --- |
+| **Run File Index** | Drag or type a row number starting at 0. The lookup table's `Run Number` identifies the file. |
+| **Inclination Angle** | Initially the first angle in the header. A label such as `A30P0.50` denotes 30° and orbital phase 0.50. |
+| **Wavelength Range (Å)** | The limits move in 1 Å steps and exclude 10 Å at each end of the raw range. |
+| **Flux Scale** | **linear** is the default. **log** replaces non-positive fluxes with 10⁻³⁰ before taking log₁₀. **continuum-normalised** fits a continuum to each displayed interval. |
+| **Smooth Data** | On initially. The Gaussian width is two samples, so different sampling in two spectra gives a different smoothing width in Å. Switch it off to inspect narrow structure. |
+| **Dimensionless Data** | Off initially. Divides each displayed trace by its mean and centres it on zero. A sloping continuum can still be present. |
+| **Show Current Spectrum**, **Show Fixed Spectra**, **Show Grid** | All start on. The observation overlay starts off. |
+| **Clear All** | Removes the pins. Each pin records a row and angle, so clear the pins before changing grids. |
 
-## Observation Files
+### How do I compare line depths?
 
-Open the **Observation file format** info accordion beneath the upload area for a short guide to the accepted format. It starts collapsed.
+Choose **continuum-normalised**. A value of 1 lies on the fitted continuum and 0.5 means that half the continuum flux remains at that wavelength. The inspector fits a quadratic in log wavelength and log flux to each spectrum, clipping outliers at 3σ for up to five iterations. If a broad trough fills most of the window, widen it to include continuum on both sides and check how the depth changes.
 
-The **Format guide** tab lists the format rules. The **CSV**, **TXT (spaces)**, **TXT (tabs)**, and **No headers** tabs each show a small synthetic example and a **Download example** button for that file.
-
-CSV and TXT files must be UTF-8 text, with columns separated by commas, tabs, or spaces. Use case-insensitive `WAVELENGTH` and `FLUX` headers, with optional `ERROR`. Without headers, provide exactly two or three numeric columns in that order. Blank lines and lines beginning with `#` are allowed. The loader sorts rows by wavelength and does not convert units.
-
-Uploads are validated before saving to `observation_files/`; an invalid upload does not replace an existing file. After a successful upload, the file list refreshes. Select any uploaded file in the dropdown and click **Delete Selected** to remove it; the list then refreshes again. This also works for malformed files already on disk. The button is disabled for an empty selection and for all bundled CV and AGN demos, which also cannot be overwritten by an upload.
-
-The upload widget’s **Click to clear file** link also deletes the file successfully saved by that upload box and refreshes the observation list. It targets that upload even when a different observation is selected in the dropdown. Clearing a rejected upload leaves existing files and bundled demos untouched.
-
-Quick Fit, Inference, Grid Inspector, and the Tier 3 benchmark picker use the same `observation_files/` directory within an installation. If another notebook is already open, reload it to see files added or removed elsewhere.
-
-## Behind The Scenes
-
-- Run navigation is driven by the dataset's parameter lookup table. When
-  you change a parameter value via the dropdowns, the inspector filters
-  for runs matching that value and then chooses the candidate that
-  preserves the most of your other current parameter values — a
-  *hierarchical* match rather than a strict equality search.
-- In hosted mode, cached archives are tied to the current dataset and
-  cleared when you switch grids, so one dataset's cache does not leak
-  into another.
-- Production and test-grid selections use the same observation-family filter:
-  CV grids hide bundled `AGN:` composites, AGN grids hide bundled `CV:`
-  spectra, and ordinary uploaded filenames are never filtered out.
-- **Dimensionless Data** rescales each plotted trace by its own mean and
-  recenters it. It is intended for shape-only comparisons; absolute flux
-  values are no longer meaningful in that view.
-- The optional smoothing toggles a Gaussian filter (`σ = 2`) similar to the training workflows so the previewed spectra match the smoothed training inputs.
+**Dimensionless Data** divides by a single band mean and shifts the trace to zero. Leave it off to read flux as a fraction of the local continuum.
 
 ## Outputs
 
-- An interactive Altair plot containing the current spectrum, any pinned
-  spectra, and an optional observation overlay.
-- A live parameter panel showing the run number and its physical
-  parameter values.
+Trace labels give the row and inclination. Pinning a spectrum and changing the display leave the original fluxes unchanged. The training and fitting tools have their own settings.
+
+Uploads are saved in `observation_files/`. **Delete Selected** removes the selected upload. Demonstrations are protected and filtered by grid family.
 
 ## Troubleshooting
 
-- **No local grids appear.** Run [[Model Downloader]] first to populate
-  `sirocco_grids/`.
-- **Lookup table missing locally.** The inspector will try to download it
-  from HuggingFace; if that fails, re-run the downloader so the dataset
-  folder is complete.
-- **Pinned spectra vanish after changing grids.** Expected — pin sets are
-  grid-specific.
-- **Observation does not appear.** Check the CSV/TXT format above and any
-  displayed read error. Enable **Show Observational Spectra** and confirm
-  wavelength units overlap the model spectrum.
+If you can see the parameter values but the spectrum will not load, check which runs you extracted. **Grid loaded** counts rows in `grid_run_lookup_table.parquet`. A single-file download can supply that entire table together with just one of the spectra.
 
 ## References
 
-- [[Grid Inspector — Available Grids]] — brief descriptions of the supported CV and AGN grids.
-- `speculate_grid_inspector.py` — full marimo notebook driving the tool.
-- [[Model Downloader]] — populate `sirocco_grids/` before inspection.
-- [[Quick Fit]] / [[Inference Tool]] — fitting paths once the grid checks out.
-
+[[Grid Inspector — Available Grids]] · [[Model Downloader]] · [[Training Tool]] · [Sirocco spectrum files](https://sirocco-rt.readthedocs.io/en/latest/output/spectrum_files.html)

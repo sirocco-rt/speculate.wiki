@@ -1,6 +1,6 @@
 # Benchmark Suite — Tier 2 Parameter Recovery
 
-Measure whether the full inference workflow can recover parameters of held-out synthetic spectra with known truth.
+Test whether the fitted parameters and their credible intervals recover known Sirocco inputs.
 
 > ← Back to [[Benchmark Suite]]
 
@@ -8,196 +8,84 @@ Measure whether the full inference workflow can recover parameters of held-out s
 
 ## Overview
 
-Tier 2 is the end-to-end recovery test. For each held-out test-grid
-spectrum it loads the spectrum, extracts the ground-truth parameters
-from the lookup metadata, runs the full MLE plus `emcee` MCMC pipeline,
-stores spectrum overlays for the MLE optimum and both MCMC parameter summaries
-(mean and median), and aggregates the selected summary errors, posterior coverage,
-posterior shrinkage, and CRPS into a per-parameter summary. Failed fits
-and non-converged MCMC runs are recorded with stage-level diagnostics
-rather than suppressed.
+Tier 2 fits simulated spectra with known inputs. It tests how often the posterior intervals contain those inputs. **Coverage applies to the setup you test.** At the defaults, distance, extinction and tilt are fixed. A fit to an observation with those quantities free has additional sources of uncertainty.
 
-Use Tier 2 when a Tier 1 result looks acceptable and you need to
-confirm that the rest of the inference workflow — priors, MLE search,
-MCMC sampler — actually delivers calibrated posteriors at
-training-equivalent resolution.
+For a CV, `wind.mdot` is the wind-to-disc ratio. To check a mass-loss rate in solar masses per year, you also need the disc rate.
 
-Tier 2 synthetic spectra use the emulator's 100 pc reference normalisation.
-Distance is therefore fixed at exactly 100 pc for both MLE and MCMC, which
-corresponds to backend `log_scale = 0` with `SpectrumModel(norm=True)`.
+## Availability
 
-Synthetic Tier 2 spectra carry no extinction, share the reference distance,
-and contain no continuum-tilt systematic. **Av**, **Distance**, and `cheb_1`
-therefore default to **frozen** during both MLE and MCMC. `cheb_1` remains an
-editable freeze setting for users testing a different policy, as do the GP
-covariance terms (`global_cov:log_amp`, `global_cov:log_ls`).
+| Mode | Access |
+| --- | --- |
+| Local install | Requires a GP emulator and the paired local test grid. |
+| HuggingFace Space | The Benchmark Suite is locked. |
 
-The inclination control is a multi-select containing only viewing angles inside
-the selected emulator's support. Tier 2 still evaluates one spectrum per test
-model: selected inclinations are assigned in a deterministic round-robin so
-their counts remain balanced without random selection or stored seeds. For a
-mid-inclination emulator this prevents an unsupported \(85^\circ\) truth from
-being included.
+## Workflow
 
-Tier 2 defaults to 64 walkers, 5,000 MCMC steps, and a 500-step burn-in cap.
-When an integrated autocorrelation time can be estimated, the retained chain
-starts after the smaller of 500 steps and twice the largest autocorrelation
-time. If autocorrelation time is unavailable, the full 500-step fallback is
-used.
+1. Choose **Emulator**, select **Tier 2** and check the matched test directory. Extract `run*.spec` files there. A missing `grid_run_lookup_table.parquet` is requested from HuggingFace.
+2. Set **Flux Transform** to match the emulator. It starts on **linear** and also offers **log** and **continuum-normalised**. The fit excludes 10 Å at either end of the emulator range. Synthetic errors start at 2% of the fitted continuum.
+3. Choose **Inclinations (Tier 2)** and **Max test spectra (Tier 2)**. Files are sorted by filename before taking the requested number. The chosen angles cycle through the files in order.
+4. Check the freeze controls and any previous run before clicking **Run Benchmark**. Review failed fits and flagged chains before interpreting the scores.
 
-The Tier 2 GP covariance amplitude is centred from the propagated
-observational uncertainty on the emulator flux scale. The MLE optimiser also uses a conservative
-upper bound on `global_cov:log_amp` relative to that uncertainty-derived centre
-(+1.6 prior sigmas above the centre, i.e. +4 at the default prior width).
+> **Starting a fresh comparison?** Move `benchmark_results/benchmark_partial_<emulator>.jsonl` aside first. The viewer can reuse completed cases with the same emulator filename, run number and angle even after you change settings or retrain under the same name. Leave the file in place to resume an interrupted run.
 
-Fixed local covariance kernels are deliberately disabled for Tier 2
-test-grid spectra. Tier 2 is a controlled truth-recovery test, so structured
-residuals should remain visible as emulator/model diagnostics rather than being
-absorbed by extra local covariance terms.
+## Controls
 
-## Choosing The Parameter Summary
+| Control | Default and range |
+| --- | --- |
+| **Max test spectra (Tier 2)** | 5, from 1 to 50 |
+| **Inclinations (Tier 2)** | 55° if offered, otherwise the first supported angle. Variable angles are limited to the trained range. A fixed-angle filename selects that angle. |
+| **MLE restarts (Tier 2/3)** | 5, from 1 to 10. Each Tier 2 start has a budget of 10,000 evaluations. |
+| **MCMC steps (Tier 2/3)** | 5,000 per walker, from 100 to 10,000 in steps of 100. The viewer uses 64 walkers. |
 
-The viewer's **Report posterior means / medians** switch sits below the
-**MCMC steps (Tier 2/3)** slider and controls Tier 2 and Tier 3 together. Its label
-follows the active setting: **Report posterior medians** when off (the default),
-or **Report posterior means** when on. It updates the tables, corner markers,
-spectrum/residuals, `Δ/SD`, parameter RMSE and bias, and report-comparison RMSE
-plots. It reuses retained samples and cached spectra, so no fit is rerun.
+**Stage 2 — MLE** freezes parameters at their initial values. **Stage 4 — MCMC** freezes them at the fitted values. Both start with extinction and tilt fixed at zero and distance fixed at 100 pc. Distance stays fixed even if its box is cleared. Grid and global GP parameters start free. Fixed local covariance kernels are disabled.
 
-Coverage, CRPS, posterior SD, shrinkage, sampler diagnostics and credible
-interval bounds describe the distribution and keep their definitions.
-Corner titles show the selected centre beside the 16th–84th percentile bounds;
-these are equal-tailed intervals, not highest-density intervals.
+### Plan the test cases
 
-Use **Save report with selected summary** to write a new JSON report retaining
-both caches and the current selection. Loading it restores that selection.
-Automatic reports from a fresh benchmark initially use median. Older reports
-without a saved selection open with means, preserving their original Tier 2
-aggregate scores.
+**CV boundary-layer axes 7 and 8.** Speculate 0.6.0 compares fitted fractions with luminosity in erg s⁻¹ and temperature in K. This affects all 50 runs in the CV boundary-layer test grid. Disregard bias, RMSE, CRPS, coverage and any other comparison with the reference values for [[these two axes|Grid-Inspector-—-Available-Grids]]. You can still assess the other parameters.
 
-## Current Metrics
+Select five files and angles 30°, 55° and 80° in that order. The five fits use 30°, 55°, 80°, 30° and 55°. To compare the **same runs** at two angles, run the tier twice with one angle selected each time and keep the file set unchanged. To measure recovery of a particular axis, keep it free for MCMC and confirm that the lookup table supplies its true value. An axis frozen for sampling has no posterior interval to score.
 
-| Metric | Scope | Description |
-|--------|-------|-------------|
-| **RMSE** | Per parameter | Root-mean-square error of the selected posterior centres versus truth |
-| **Bias** | Per parameter | Mean signed offset of the selected posterior centres versus truth |
-| **CRPS** | Per parameter | Continuous Ranked Probability Score computed from posterior samples |
-| **Shrinkage** | Per parameter | Relative posterior narrowing compared with the Uniform prior width |
-| **Coverage @ 68%, 95%, 99.7%** | Per parameter | Direct equal-tail counts, fractions, and 95% Wilson intervals |
-| **Coverage curve** | Per parameter | PP-style coverage values across many nominal credibility levels |
+Use the default number of cases for a small check of the workflow. If all five cases contribute to a parameter, one case changes its coverage by 20 percentage points. Increase **Max test spectra (Tier 2)** when you need finer resolution and the paired grid has enough files.
 
-The all-run coverage and PP plot include every posterior-bearing case and are
-the primary Tier 2 result. The table and PP-plot tabs also provide a
-converged-only view as supplementary context; difficult flagged cases are not
-removed from the headline result.
+### Burn-in and sampling checks
 
-The tier summary tracks how many spectra were processed, how many failed, and
-how many MCMC runs were flagged. A run passes the sampler diagnostic only when
-every parameter has a finite positive integrated autocorrelation time, the
-chain spans at least 50 autocorrelation times, and the autocorrelation-adjusted
-effective sample size is at least 100. `emcee` walkers within one ensemble are
-coupled, so Tier 2 does not treat walkers as independent chains and does not
-report walker-based \(\hat R\).
+**Tier 2 caps burn-in at 500 steps.** If the longest autocorrelation time exceeds 250 steps, this removes less than twice that time. Inspect the retained traces for drift. Tier 3 uses 500 as a floor.
 
-## Parameter Transform Notes
+For valid autocorrelation times, burn-in is $\min(500,\lceil2\tau_{\max}\rceil)$ steps. The thinning interval is $\max(1,\lfloor0.3\tau_{\min}\rfloor)$, capped by the remaining steps. If the times are unavailable, burn-in is 500 and thinning is 1. A discard count that would exhaust the chain is reduced to half its length, rounded down.
 
-Ground truth and posterior samples are compared in the grid coordinates shown
-by the parameter labels. Log-labelled axes remain logarithmic, and ratios
-remain ratios. Physical Sirocco units are recovered when writing a `.pf` file;
-that conversion does not redefine the plotted posterior centre. Distance, when
-shown, is summarised in pc after transforming each draw.
+A chain is flagged if any autocorrelation time is unavailable or invalid, the run spans fewer than 50 autocorrelation times for any parameter, or any effective sample size is below 100. The estimate uses walkers times post-burn steps **before thinning**, divided by that parameter's autocorrelation time.
 
 ## Outputs
 
-Tier 2 reports currently carry:
+| Measure | What to check |
+| --- | --- |
+| RMSE and bias | Root mean square and mean signed differences between the selected posterior centres and the known inputs |
+| Continuous ranked probability score (CRPS) | Agreement of the full marginal posterior with the true value. Smaller is better. |
+| Shrinkage | $1-\overline{\sigma}_{\rm post}/(W/\sqrt{12})$, with $W$ the emulator range for the parameter |
+| Coverage | Counts and fractions containing truth in equal-tailed 68%, 95% and 99.7% intervals, with 95% Wilson intervals. Compare all scored runs with the subset passing the diagnostics. |
 
-- per-spectrum fit summaries
-- aggregate metric tables by parameter
-- direct coverage counts and 95% Wilson intervals for all runs and converged runs
-- failure counts and a `failure_log` with the failed stage, error message, and traceback
-- convergence counts, per-parameter autocorrelation times, effective sample
-  sizes, posterior-mean Monte Carlo standard errors, acceptance fractions, and
-  machine-readable diagnostic reasons
-- serialised posterior payloads when the report is saved with them included, including samples, labels, summaries, full chains, MLE fit spectra, both MCMC summary spectra, their parameter vectors, and likelihood diagnostics when available
+### Interpret a recovery result
 
-The likelihood diagnostics include `gp_covariance_warning` and a nested
-`global_covariance_diagnostics` object. The warning is raised when the fitted
-GP variance is more than ten times the residual variance, when `log_amp` is
-pinned against its upper optimizer bound (`log_amp_at_upper_bound`), or when
-`log_ls` sits on the upper edge of its prior range. These flags identify fits
-where the GP covariance may be explaining away a poor spectrum match.
+1. Check the processed, failed and flagged counts. In **Aggregate Metrics**, read the numerator and denominator for each parameter. A failed fit and a completed fit with a flagged chain affect the sample differently.
+2. Open **PP-Plot (Calibration)** and start with **All Runs**. Below the diagonal, intervals contain the truth less often than their nominal level. Above it, they contain it more often. Compare **Converged Runs** to see whether excluding flagged cases changes the conclusion.
+3. Compare bias and RMSE for the same physical coordinate across runs. Large RMSE with small bias can arise when positive and negative errors cancel in the mean. Strong shrinkage alone only tells you the posterior narrowed. Check coverage to see how often those intervals contain the truth.
 
-## Spectrum Fit Plots
+### How much does a coverage percentage tell you?
 
-The Tier 2 per-spectrum explorer shows a **Spectrum Fits** panel when the
-active run includes saved spectral overlays. New reports store the MLE state and both MCMC summary states:
+Consider the **All Cov@68%** column. For each spectrum with a known input and a sampled parameter, the tool takes the 16th and 84th percentiles and checks whether the input lies between them. The fraction of successful checks is the measured coverage.
 
-| Tab | Meaning |
-|-----|---------|
-| **MLE Objective Optimum** | The emulated spectrum evaluated at the optimizer result returned by the MLE stage. This is the state tied to the reported MLE negative log-likelihood. |
-| **MCMC Posterior Mean / Median** | The emulator evaluated at the selected parameter summary. The tab label follows the switch. This can differ visibly from the MLE optimum. |
+Read the coverage alongside the number of contributing cases and the **95% Wilson interval**. A small sample can give a wide interval even when the measured percentage looks close to the target. The Wilson interval describes uncertainty in the coverage fraction. The 68% posterior interval describes a parameter of one wind.
 
-Keeping these states separate is important because the MLE objective and the
-MCMC posterior summary are not guaranteed to identify the same spectrum. A
-visually better posterior-summary overlay does not necessarily have the same
-negative log-likelihood as the MLE optimum, and a poor posterior-summary overlay
-should not be interpreted as the optimizer's best point without checking the
-MLE tab.
+### Inspect a particular spectrum
 
-Saved checkpoints and reports produced after this change may include the
-following diagnostic payloads:
+Use **Test spectrum index** to compare **MLE Objective Optimum** with the model at posterior medians or means. Switching centre changes RMSE and bias. Coverage and CRPS use the same draws. The corner plots offer automatic and prior ranges where available. Marginalised views hide the tilt and GP covariance terms.
 
-- `mle_bestfit_spec` and `mle_likelihood_diagnostics`
-- `posterior_models`, with separate mean and median parameter vectors, spectra and diagnostics
-- `display_summary`, `internal_labels`, and summary-coordinate/version metadata
-- aggregate `point_metrics` for both statistics; mean aliases are retained for older consumers
+**Export Cornerplot Data** writes the available cases to `exports/benchmark_tier2_cornerplots_<timestamp>/`, with a manifest, sample tables and plotting metadata.
 
-Older reports can still summarise retained draws, but a missing model cache is
-reported as unavailable. An old mean curve is never labelled as a median curve.
-Legacy aggregate median scores without retained metrics are unavailable. Old
-partial checkpoints without the new summary convention are not reused in a
-new run. Existing complete reports remain readable.
+## Troubleshooting
 
-## Corner Plot Views
-
-The per-spectrum corner plot is shown as tabs. **Posterior (Auto Range)** and
-**Full Prior Range** display every sampled parameter; the matching
-**Marginalised (Auto Range)** and **Marginalised (Full Prior Range)** tabs hide
-the sampled GP covariance nuisance terms (`GP log_amp`, `GP log_ls`). These
-terms still contribute to the fit and are only removed from the displayed
-cornerplot so the physical grid parameters are easier to read. `cheb_1`, Av,
-and Distance do not appear when left at their frozen defaults. The marginalised
-tabs appear when at least one nuisance term was varied.
-
-## Cornerplot Data Export
-
-The Tier 2 per-spectrum posterior explorer includes an **Export Cornerplot Data** button. It exports every available Tier 2 posterior in the active benchmark result, not only the spectrum currently selected by the slider. The number of exported datasets therefore matches the number of spectra with valid posterior payloads in the benchmark result.
-
-Each exported dataset contains:
-
-- retained post-burn, post-thin MCMC samples
-- displayed parameter labels and stable sample-column mappings
-- ground-truth values aligned to the cornerplot columns
-- prior ranges used by the full-prior-range corner view when available
-- posterior summary statistics, convergence state, spectrum filename, run number, inclination, burn-in, and freeze settings
-- the selected statistic and displayed-coordinate convention
-- cornerplot settings such as quantiles, contour levels, title format, and truth-line styling
-
-Bundle pattern:
-
-```text
-exports/benchmark_tier2_cornerplots_YYYYMMDD_HHMMSS/
-	manifest.json
-	001_tier2_run0/
-		samples.csv
-		metadata.json
-	002_tier2_run1/
-		samples.csv
-		metadata.json
-```
-
-This export works for fresh live runs and for saved reports that include embedded Tier 2 posterior payloads.
+Missing truth values prevent scoring that parameter. Check the lookup row and run number. Inspect **Failure Log** for loading, fitting and sampling errors.
 
 ## References
 
-- Gneiting, T. & Raftery, A. E. (2007). "Strictly Proper Scoring Rules, Prediction, and Estimation." *JASA*, 102(477), 359–378.
+[[Grid Inspector — Available Grids]] · [[Inference Tool — Stage 3 MLE]] · [[Benchmark Suite — Tier 3 Observational Spectra]]

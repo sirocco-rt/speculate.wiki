@@ -1,6 +1,6 @@
 # Quick Fit — Stage 2 Model Training
 
-Reduce the grid with PCA, then fit a lightweight neural network or a linear grid interpolator to the PCA weights.
+Train a model of the PCA weights and check its reconstruction errors.
 
 > ← Back to [[Quick Fit]]
 
@@ -8,127 +8,95 @@ Reduce the grid with PCA, then fit a lightweight neural network or a linear grid
 
 ## Overview
 
-Stage 2 is the local training step. Every surrogate — single neural
-network, three-member NN ensemble, or per-component
-`RegularGridInterpolator` — starts from the same PCA-reduced
-representation of the processed grid, with each wavelength pixel
-standardised before the decomposition and parameter inputs min–max
-normalised to `[0, 1]`. The neural-network path supports an optional
-fixed Optuna search of 30 trials over architecture and optimiser
-hyperparameters; the grid-interpolation path has no hyperparameters and
-is fastest of the three. Trained models are written as self-contained
-NPZ files into `Grid-Emulator_Files/` and can be reloaded by
-[[Quick Fit — Stage 3 Inference]] without re-running training.
+For a spectrum at 57°, **Grid Interpolation (Linear)** uses the principal component weights at 55° and 60° if they are the neighbouring angles. **Neural Network** learns how the weights vary across the training set.
 
-Stage 2 trains only from the selected processed regular grid. The paired
-`*_testgrid_*` datasets are not consumed by Quick Fit training; they remain
-available later as Stage 3 synthetic inputs and benchmark-style checks.
+Both methods use the same preparation. For linear and continuum-normalised spectra, each spectrum is divided by its mean. For log spectra, the mean log flux is subtracted. Each wavelength bin is then centred and scaled across the grid before PCA. The [[Training Tool]] shows what happens to a line profile when too few components are retained.
+
+## Availability
+
+| Mode | Access |
+| --- | --- |
+| Local install | Train from a registered grid. Saved models skip this stage. |
+| HuggingFace Space | Training is hidden. Continue to [[Quick Fit — Stage 3 Inference]]. |
 
 ## Workflow
 
-1. **Load or build the processed grid** for the exact Stage 1 configuration.
-2. **Run PCA** on the flux matrix and store the eigenspectra, weights, mean, and standard deviation.
-3. **Normalise the input grid coordinates** to `[0, 1]`.
-4. **Train the selected surrogate**:
-	- a neural network on PCA weights
-	- or a linear grid interpolator on the same PCA weights
-5. **Review the loss and fit summary**.
+1. Check the Stage 1 settings and variance test. For neural networks, choose whether to train an ensemble or search for hyperparameters.
+2. **Save a copy of any model you want to keep.** Tuning settings are absent from filenames. Click **Train Emulator** to build any missing processed grid and save the new model.
+3. Review the variance, loss and reconstruction diagnostics. Check the saved filename before selecting the model in Stage 3.
 
-## PCA And Scaling
+## Controls
 
-The processed grid flux matrix is standardised per wavelength pixel before PCA,
+| Control | Effect |
+| --- | --- |
+| **Use GPU** | Off by default. Available for neural network training when CUDA is detected. |
+| **Live Loss Plot** | On by default. Shows training progress for neural networks. |
+| **Max Epochs** | 2,000 per network, from 100 to 10,000 in steps of 100. Hidden for interpolation. |
+| **Ensemble (multiple members)** | Off. Trains three networks with separate random seeds and approximately 90/10 training and validation splits. |
+| **Optuna Search (hyperparameter tuning)** | Off. Runs 30 trials using a common 90/10 split. The selected settings apply to the final single network or ensemble. |
+
+A single final network trains on the full grid. Early stopping uses validation mean squared error when available and training error otherwise. Training stops after 50 epochs without sufficient improvement.
+
+### Which error should guide the next run?
+
+Check **Test Grid** first when available. In 0.6.0, disregard the test-grid model curve and R² if the model includes [[CV boundary-layer axis 7 or 8|Grid-Inspector-—-Available-Grids]]. The model receives the wrong input units.
+
+The neural-network training curve and the interpolator's neighbour estimate use different tests. Compare the two model types on the same independent spectra, wavelength range, flux scale and smoothing.
+
+- **Both curves show a peak at your line.** Check whether the PCA-only reconstruction already misses the feature. Repeat **Test PCA Reconstruction** with more components and examine the line again.
+- **Only the model curve shows a large error.** Inspect the weight predictions along the relevant axes. Compare another model type with the same PCA count before increasing it.
+- **The mean R² looks good but Bottom 5% is low.** Inspect the component scores and the wavelength-dependent residuals. The average can hide a poorly reproduced feature.
+
+The validation splits used for network training divide the rows of the production grid. Several rows can come from one simulation viewed at different angles. The paired test grid uses separate runs.
+
+### What does the loss curve tell me?
+
+A single network's loss measures the training rows. Each ensemble member also predicts withheld rows. If training loss falls while validation loss rises, the extra epochs help only the training rows. Early stopping follows the validation loss when available.
+
+### Network settings
+
+| Setting | Without Optuna | Optuna trials |
+| --- | --- | --- |
+| Hidden layers | 4 of width 256 | 2–5 layers. Constant widths of 32, 64, 128 or 256. Expanding from 32 or 64 up to 512, or narrowing from 128, 256 or 512 down to 32. |
+| Activation | ReLU | ReLU, LeakyReLU or GELU |
+| Dropout | Increasing to 0.01 | 0, 0.01, 0.05 or 0.1, uniform, increasing or last layer only |
+| Learning rate | 0.0015 | 10⁻⁴–10⁻², log scale |
+| Weight decay | 0.005 | 10⁻⁷–10⁻², log scale |
+| Batch size | 128 | 64, 128 or 256 |
+
+Both use batch normalisation, standardised PCA weights, AdamW and a learning rate that decreases on a plateau. Skip connections are off. Optuna prunes trials above an estimated 250,000 parameters.
+
+### Grid interpolation
+
+**Grid Interpolation (Linear)** requires a complete Cartesian grid. In other words, if you select two physical axes, there must be a spectrum for every combination of their grid values, at every selected angle.
+
+For an inclination $i$ between two adjacent angles $i_1$ and $i_2$, the nearer angle contributes more to the prediction. With the other parameters held at grid points, the weight of principal component $k$ is
 
 $$
-\hat{f}_{ij} = \frac{f_{ij} - \mu_j}{\sigma_j},
+w_k(i)=(1-t)w_k(i_1)+t\,w_k(i_2),\qquad t=\frac{i-i_1}{i_2-i_1}.
 $$
 
-then reduced to the configured number of components. The selected parameter coordinates are min-max normalised so the surrogate sees a consistent input range at training and inference time.
+Between grid points in several parameters, the same linear interpolation applies along each axis.
 
-## Neural-Network Path
+### How is the flux level restored?
 
-`QuickFitNN` is a feed-forward PyTorch network that maps normalised parameters to PCA weights.
+In **0.6.0**, Quick Fit interpolates the band mean separately from the component weights. For positive linear-flux means it interpolates their logarithms and converts back. Taking the same weighted sum of the original spectra can therefore give a different flux. For a log model, Quick Fit adds the interpolated mean log flux. See [[Training Tool]] for the equations.
 
-### Current Search And Default Behaviour
+Each member of an ensemble uses the same band mean at a given point. If interpolation fails, Quick Fit can use the nearest stored mean. A model without stored factors leaves the reconstruction on its existing scale. Check the absolute level separately if the line shapes agree but the flux looks wrong.
 
-- A single NN trains on the full processed regular grid and reports a training-loss curve only.
-- Ensemble members each use their own **90/10 random train/validation split** and random seed.
-- Early stopping uses a patience of **50 epochs** on validation loss when a validation split exists, and on training loss for full-grid single-NN training.
-- Max epochs come from the Stage 2 training control.
-- If **Optuna Search** is enabled, the notebook runs **30 trials** on an internal 90/10 split to choose one NN architecture and hyperparameter recipe. Optuna does **not** search an ensemble objective. Instead, the selected recipe is passed to the final training path: one full-grid single NN if **Ensemble** is off, or a final three-member ensemble if **Ensemble** is on, with each member using its own 90/10 split and seed.
-- If Optuna is disabled, the notebook uses a fixed default recipe.
+## Outputs
 
-### Optuna Search Space
+- The summary gives the mean, minimum and fifth percentile (**Bottom 5%**) of the component or spectrum R² values. For interpolation, the regular-grid check estimates each omitted point from its immediate neighbours for up to 500 points.
+- **Training Grid** combines PCA truncation and weight-prediction root mean square errors (RMSE) in quadrature. **Test Grid** compares independent, mean-scaled spectra at their known inputs with the PCA-only reconstruction and the model prediction. These curves measure spectral shape. They do not test recovery of the absolute band mean.
+- **Varying Parameter (X-axis)** and **Fixed Grid Position** select a slice through the grid. **From Component** and **To Component** select the weights to inspect.
+- Training automatically saves a `.npz` in `Grid-Emulator_Files/`. The tags are `_qfnn_`, `_qfnn-ensemble_` and `_qfgi_`. **Re-export Quick Fit Model** writes the same path. Optuna also writes `<grid>_optuna_report_<timestamp>.json` there.
 
-| Hyperparameter | Current values |
-|----------------|----------------|
-| `n_layers` | 2 to 5 |
-| `width_pattern` | `constant`, `expanding`, `funnel` |
-| `activation` | `ReLU`, `LeakyReLU`, `GELU` |
-| `dropout` | 0.0, 0.01, 0.05, 0.1 |
-| `dropout_strategy` | `uniform`, `increasing`, `last_only` |
-| `lr` | `1e-4` to `1e-2` on a log scale |
-| `weight_decay` | `1e-7` to `1e-2` on a log scale |
-| `batch_size` | 64, 128, 256 |
+In the regular-grid results, read **PCA-weight R²** as a comparison across simulations for one component. **Flux R²** instead compares wavelength bins within one spectrum. A model can reproduce most of the spectral variation and still miss a particular component. The per-wavelength RMSE plot tells you where that matters.
 
-The current search keeps several settings fixed: batch normalisation is on, skip connections are off, the optimiser is AdamW, the scheduler is ReduceLROnPlateau, and the output weights are standardised.
+## Troubleshooting
 
-### Fixed Default Recipe
+If the test diagnostic is unavailable, check the paired local directory for `grid_run_lookup_table.parquet` and `.spec` or `.spec.xz` files. Stage 3 can download an individual test case even when this local diagnostic is unavailable. For an irregular-grid error, check that all selected combinations are present before using interpolation.
 
-When Optuna is off, the current default neural-network recipe is:
+## References
 
-- 4 hidden layers of width 256
-- ReLU activations
-- dropout 0.01 with the `increasing` strategy
-- AdamW with learning rate `1.5e-3`
-- weight decay `5e-3`
-- batch size 128
-- ReduceLROnPlateau scheduler
-- standardised output weights
-
-### Ensemble Mode
-
-If **Ensemble** is enabled, Quick Fit trains **3** neural-network members with different random seeds and different 90/10 train/validation splits drawn from the processed regular grid. The members share the same architecture and preprocessing, and their spread is later used as a lightweight uncertainty estimate.
-
-## Grid-Interpolation Path
-
-If **Grid Interpolation (Linear)** is selected, Quick Fit builds one `scipy.interpolate.RegularGridInterpolator` per PCA component. This path is fast and has no hyperparameter search, but it does not provide ensemble spread.
-
-## Results
-
-Stage 2 reports:
-
-R² summary rows show the mean, minimum, and Bottom 5% value. Bottom 5% is the 5th percentile of the individual component or spectrum scores in that row.
-
-- training status and live MSE traces, including validation traces only when the selected training mode has a validation split
-- PCA variance retained by the selected component count
-- per-component fit summary statistics
-- regular-grid PCA-weight R² for the trained surrogate
-- regular-grid flux R², computed by projecting the true and predicted regular-grid PCA weights back into the trained PCA reconstruction space and scoring each spectrum along wavelength
-- test-grid flux R² when the paired local `*_testgrid_*` spectra and lookup table are available; this compares each test-grid spectrum with the emulator prediction at the lookup-table ground-truth parameters using the same flux preprocessing as training
-- a per-wavelength RMSE panel with **Training Grid** and **Test Grid** tabs:
-  - the training tab retains the regular-grid diagnostic (approximate
-    neighbour-LOO for GI; full-grid training fit for a single NN)
-  - the test tab uses direct final-flux residuals at the independent test-grid
-    truth coordinates for both GI and NN
-  - each tab shows a PCA-only curve alongside the full surrogate curve; on the
-    test tab, the PCA-only curve is obtained by projecting the true test spectra
-    through the stored training PCA basis
-- the chosen hyperparameters when Optuna is enabled
-
-At each wavelength, test-grid RMSE is the root-mean-square residual across all
-processed test spectra. This per-wavelength mean-square aggregation is the
-like-for-like statistic intended for comparisons with the GP Benchmark Suite
-test-grid envelope. It is a reconstruction diagnostic, not an inference or
-parameter-recovery score.
-
-## Model Files
-
-Quick Fit model exports are self-contained NPZ files under `Grid-Emulator_Files/`.
-
-Current filename tags are:
-
-- `_qfnn_` for a single neural network
-- `_qfnn-ensemble_` for an ensemble neural network
-- `_qfgi_` for grid interpolation
-
-These files store the PCA basis, wavelength grid, scaler metadata, model configuration, and either neural-network weights or interpolation arrays so Stage 3 can reload them directly.
+[[Quick Fit — Stage 1 Grid Selection & Configuration]] · [[Quick Fit — Stage 3 Inference]]

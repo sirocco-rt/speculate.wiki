@@ -1,67 +1,61 @@
 # Quick Fit
 
-Train or load a lightweight spectral surrogate, then run a fast χ² fit without the full GP-plus-MCMC workflow.
+Fit an observed or simulated spectrum by minimising χ² with a neural network or a grid interpolator.
 
 ---
 
 ## Overview
 
-Quick Fit is the streamlined fitting path through Speculate. Instead of
-the Gaussian-process emulator that powers the [[Inference Tool]], it
-builds either a feed-forward neural-network surrogate (single or
-3-member ensemble) or a per-PCA-component `RegularGridInterpolator` on
-top of the same PCA decomposition. The fit itself is a chi-squared
-minimisation with a small nuisance set (extinction, log scaling,
-optional Chebyshev tilt) and no GP residual term.
+Can any of the available winds account for your observation? [[Grid Inspector]] shows the simulations. Quick Fit searches between them for the parameters with the lowest χ².
 
-The trade-off is intentional: training and inference are minutes rather
-than hours, but uncertainties come from ensemble spread rather than a
-full posterior. Quick Fit is the right choice for grid exploration,
-first-look fits, or hosted use on the HuggingFace Space; the [[Inference
-Tool]] is the right choice for publication-quality posteriors.
+At each trial point a neural network or grid interpolator predicts a spectrum from the weights of spectral patterns. Quick Fit applies extinction, distance scaling and continuum tilt. A flux discrepancy matters more where the quoted error is small.
 
-The workflow is four self-contained stages:
-
-1. **[[Quick Fit — Stage 1 Grid Selection & Configuration]]** — either
-   load a pretrained model, or pick a Sirocco grid and configure
-   wavelength range, flux scale, smoothing, PCA size, and surrogate
-   type.
-2. **[[Quick Fit — Stage 2 Model Training]]** — PCA-reduce the grid and
-   train the chosen surrogate (with optional Optuna hyperparameter
-   search for neural networks).
-3. **[[Quick Fit — Stage 3 Inference]]** — load an observation or
-   paired test-grid spectrum, configure parameters, and run χ² MLE
-   with CMA-ES, Nelder-Mead, or L-BFGS-B.
-4. **[[Quick Fit — Stage 4 Results & Export]]** — review the spectrum
-   overlay and residuals, then export to CSV / JSON / `.pf`.
+Compare the solutions from different starting points before interpreting the lowest χ². Similar values of χ² can arise from different combinations of wind parameters.
 
 ## Availability
 
-| Mode | Quick Fit can |
-|------|---------------|
-| **Local install** | Train new surrogates and run inference |
-| **HuggingFace Space** | Auto-cache pre-trained Quick Fit surrogates and run inference only |
+| Mode | Access |
+| --- | --- |
+| Local install | Train a model or load one from `Grid-Emulator_Files/`, fit spectra, export and optionally run Sirocco. |
+| HuggingFace Space | Fit with a pre-trained model. The export buttons write to the server, so copy the summary before leaving. Training and direct Sirocco runs require a local install. |
 
-On the hosted Space, Quick Fit checks `Grid-Emulator_Files/` for the curated
-pre-trained models. If any are missing, it downloads the small Quick Fit model
-files from the configured CV and AGN emulator repositories before showing the
-usual model selector.
+## Workflow
 
-## Quick Fit vs. The Inference Tool
+1. [[Quick Fit — Stage 1 Grid Selection & Configuration]] — choose a pre-trained model or local grid.
+2. [[Quick Fit — Stage 2 Model Training]] — train locally if you chose a grid. Skip this stage for a saved model.
+3. [[Quick Fit — Stage 3 Inference]] — select an observation or test run, check the parameter limits and click **Run Quick Fit**.
+4. [[Quick Fit — Stage 4 Results & Export]] — inspect the residuals, compare restarts and save the result.
 
-|  | Quick Fit | [[Inference Tool]] |
-|--|-----------|--------------------|
-| **Surrogate** | Neural network or linear grid interpolant on PCA weights | Gaussian process on PCA weights |
-| **Training cost** | Minutes | Substantially longer |
-| **Fit method** | χ² MLE (CMA-ES / Nelder-Mead / L-BFGS-B) | MLE plus `emcee` MCMC |
-| **Uncertainty** | Ensemble spread (NN ensembles only) | Full posterior with ArviZ + corner plots |
-| **GP residual term** | No | Yes (`global_cov:log_amp`, `log_ls`) |
-| **Best for** | Quick exploration, hosted use, narrowing parameter space | Publication-quality posteriors, validation against truth |
+### Choose a route
 
-> Use Quick Fit to bracket a region of parameter space, then re-run the
-> [[Inference Tool]] there for a publication-quality posterior.
+| What you have | What to do |
+| --- | --- |
+| A saved Quick Fit model covering your target | Start in Stage 1 and skip training. Check **Model Loaded** in Stage 3. |
+| A complete local grid and a need for different axes, wavelength range or smoothing | Train in Stages 1 and 2. Use grid interpolation for a direct interpolation of the PCA weights or a network for a learned prediction. |
+| Line profiles divided by a continuum | Load a continuum-normalised model. In Stage 3 use **linear** to pass the divided data through unchanged. |
+| A reliable continuum slope but an unknown overall flux level | In the **development version**, choose a linear or log model and **Relative** calibration in Stage 3. In 0.6.0 you can compare continuum-divided profiles if you can forgo the slope. |
+| A need for posterior intervals or correlations | Use a GP file and run [[Inference Tool]] locally. Its priors and residual covariance change the fit. |
+
+## Controls
+
+**Load Pre-trained Quick Fit Model** selects a neural network, three-member ensemble or linear interpolator. For local training, clear that selection and use **Train from Raw Grid**. The local **HuggingFace Space Mode** switch previews the hosted workflow in this notebook.
+
+## Outputs
+
+### Three numbers you may be tempted to call an error bar
+
+| Quantity | What varied? | What can you infer? |
+| --- | --- | --- |
+| Error on a flux measurement | The uncertainty assigned to an observed pixel | How strongly a given flux discrepancy contributes to χ² |
+| Scatter among restart solutions | The starting position of the optimiser | Whether the search keeps finding the same solution |
+| **±1σ (Ensemble)** | The neural network used to predict the spectrum | How sensitive the fitted parameter is to the choice of member |
+
+If you want an interval for a disc or wind parameter given your data and priors, use the [[Inference Tool]] with a GP emulator. For a table of point estimates, a JSON summary or a Sirocco parameter file, see [[Quick Fit — Stage 4 Results & Export]].
+
+## Troubleshooting
+
+On the Space, check the cache status if the list is empty. Locally, use [[Model Downloader]] to obtain a Quick Fit model. A GP emulator will only appear in the corresponding GP tools.
 
 ## References
 
-- `speculate_quick_fit.py` — full marimo notebook driving the tool.
-- [[Training Tool]] — GP equivalent for the [[Inference Tool]].
+[[Quick Start|Quick-Start]] · [[Model Downloader]] · [[Grid Inspector — Available Grids]] · [[Benchmark Suite]]

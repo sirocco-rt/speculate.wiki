@@ -3,9 +3,10 @@
 - [[Home]]
 - [[Installation]]
 - [[Quick Start|Quick-Start]]
-- [[Troubleshooting, FAQ, and Glossary|Troubleshooting-FAQ-Glossary]]
+- [[Troubleshooting, FAQ and Glossary|Troubleshooting-FAQ-Glossary]]
 
-**Speculate Tabs**
+**Speculate tabs**
+
 - [[Home Tab]]
 - [[Model Downloader]]
 - [[Grid Inspector]]
@@ -28,6 +29,7 @@
   - [[Benchmark Suite — Tier 3 Observational Spectra]]
 
 **Development**
+
 - [[Developer Notes]]
   - [[Developer Notes — Commit Conventions|Developer-Notes-—-Commit-Conventions]]
   - [[Developer Notes — Editing Documentation|Developer-Notes-—-Editing-Documentation]]

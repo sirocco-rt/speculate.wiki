@@ -1,6 +1,6 @@
 # Inference Tool — Stage 4 MCMC
 
-Sample the posterior around the MLE solution with `emcee`, then assess convergence and produce summary diagnostics.
+Sample the posterior and check how well the walkers explore the allowed parameter ranges.
 
 > ← Back to [[Inference Tool]]
 
@@ -8,146 +8,77 @@ Sample the posterior around the MLE solution with `emcee`, then assess convergen
 
 ## Overview
 
-Stage 4 takes the Stage 3 best-fit point as the initial walker centre
-and runs an `emcee` ensemble sampler with a weighted proposal mix
-(`DEMove` weight 0.8, `DESnookerMove` weight 0.2) chosen for robustness
-on multi-modal and weakly identified directions. The defaults — **64
-walkers**, **2500 steps**, and a **500-step** minimum burn-in floor —
-are a balance between coverage and runtime; effective burn-in and
-thinning are then chosen automatically from the per-parameter
-autocorrelation times where they can be estimated.
+Markov chain Monte Carlo (MCMC) explores combinations of parameters compatible with the data and priors. Walkers start around the Stage 3 solution. Each row of the sample describes one complete model, so its disc rate and wind fraction belong together.
 
-Walkers are initialised in a truncated-normal ball around the MLE
-point, with width `0.15 × prior width` for Uniform priors or the prior
-standard deviation for Normal priors, and proposals outside the
-emulator grid are rejected before evaluating the likelihood. The
-resulting chain feeds the diagnostic plots and the [[Inference Tool —
-Export Results]] stage.
+The sampler keeps the Stage 3 priors and covariance, including fixed local kernels. It rejects proposals outside the emulator grid.
 
-If Stage 3 added fixed local covariance kernels, those kernels remain in
-the `SpectrumModel` covariance during MCMC but are frozen. They affect the
-likelihood and residual uncertainty bands, but they are not sampled as extra
-posterior dimensions.
+## Availability
+
+| Mode | Access |
+| --- | --- |
+| Local install | Run Stage 3 first. |
+| HuggingFace Space | The Inference Tool is locked. |
+
+## Workflow
+
+1. Review **Active Parameters**. Under **Freeze Parameters for MCMC**, tick any that should stay at their fitted values. All these boxes start unticked.
+2. Save any results you need. The next run replaces the previous samples and clears the Sirocco overlay. Set the sampler controls and click **Run MCMC**.
+3. Compare the full and retained traces. Check the autocorrelation times, uncertainty intervals and correlations before using the summary spectrum.
 
 ## Controls
 
-| Control | Current default | What it does |
-|---------|-----------------|---------------|
-| **Walkers** | 64 | Sets the number of ensemble walkers |
-| **Steps** | 2500 | Sets the total number of MCMC steps per walker |
-| **Min Burn-in (floor)** | 500 | Sets the manual burn-in floor before autocorrelation-based adjustment |
-| **Freeze Parameters for MCMC** | off by default | Holds selected parameters at their Stage 3 best-fit values |
-| **Report posterior means / medians** | off (median) | Selects the parameter summary used in tables, plots, Playground and exports without rerunning MCMC |
-| **Export to Parameter Playground** | appears after MCMC | Copies the selected mean or median parameter values into the Stage 2 Parameter Playground sliders |
+| Control | Default | Allowed input |
+| --- | ---: | --- |
+| **Walkers** | 64 | From 8, step 4 |
+| **Steps** per walker | 2,500 | From 100, step 100 |
+| **Min Burn-in (floor)** | 500 | From 0, step 50 |
 
-## Sampling Pipeline
+**Walkers** sets how many positions the ensemble explores at each step. **Steps** sets how far each walker runs. If the traces keep drifting, more walkers alone will not lengthen them. Increasing the burn-in floor throws away more of the start of the run. It cannot generate more samples.
 
-1. **Apply the Stage 4 freeze choices** to the fitted model.
-2. **Initialise walkers** in a truncated-normal ball around the MLE point.
-3. **Reject proposals outside the emulator grid** before evaluating the likelihood.
-4. **Sample with `emcee.EnsembleSampler`** using:
-	- `DEMove` with weight 0.8
-	- `DESnookerMove` with weight 0.2
-5. **Estimate autocorrelation times** and choose burn-in and thinning.
-6. **Build diagnostics** with ArviZ and corner plots.
+Leave a parameter free if its uncertainty should carry through to the other estimates. Freezing it conditions the posterior on one fitted value. A parameter fixed in Stage 2 is absent from **Active Parameters**. To sample it, free it there and repeat **Run MLE**.
 
-## Proposal Initialisation
+Initial walker positions are drawn around the fitted point within the prior support. The spread is 15% of the width for uniform priors and one standard deviation for normal priors. For distance it is half the central 68.27% interval in log flux scale. The sampler mixes differential evolution (80%) and differential evolution snooker proposals (20%).
 
-The initial walker ball is not hard-coded per parameter type.
+### Burn-in, thinning and the number of saved rows
 
-- For parameters with a Normal-family prior, the sampler uses the prior's own standard deviation.
-- For Distance, it uses half the central 68.27% interval width in `log_scale`. This finite starting spread does not approximate or truncate the exact positive-distance prior used during sampling.
-- For other priors, the current notebook uses
+**Burn-in** discards early steps that may still reflect the starting point. **Thinning** keeps a subset of later steps. At the defaults, 64 walkers taking 2,500 steps give 160,000 positions. Discarding 500 steps and keeping every later step would leave 128,000.
+
+Check **Burn-in used**, **Thinning** and **Autocorrelation times** under **Burnt MCMC Chains (Post Burn-in)**. A long autocorrelation time means more steps are needed to explore that parameter.
+
+For positive autocorrelation times $\tau_k$ in steps, the requested discard count $b$ and thinning interval $s$ are
 
 $$
-\sigma = 0.15 \times (\text{prior width}).
+b=\max(b_{\rm floor},\lfloor 2\max_k\tau_k\rfloor),\qquad
+s=\max(1,\lfloor 0.3\min_k\tau_k\rfloor).
 $$
 
-The draws are truncated to stay inside the current prior support.
+If estimation fails or returns a zero or NaN, the manual floor applies and $s=1$. If the discard count reaches or exceeds the chain length, the tool discards half the steps, rounded down. **Effective samples** here counts retained steps times walkers. Use the ArviZ diagnostics to assess the effective sample size after correlations.
 
-## Burn-In And Thinning
+### Read the diagnostics
 
-If autocorrelation estimation succeeds, the notebook uses:
+1. Compare **Raw MCMC Chains (Full)** with **Burnt MCMC Chains (Post Burn-in)**. Check for drift in the retained section, long periods at the same value and groups of walkers that stay apart. The walkers interact, so they do not represent independent runs.
+2. Open **Arviz Summary Statistics**. Posterior standard deviation describes spread in the sampled parameter. Monte Carlo standard error describes how precisely this run estimates the chosen centre. If the latter is large for the precision you need, increase **Steps** and compare another run.
+3. Open **Posterior Distributions** and the **Corner Plot**. The diagonal panels show one parameter each. A tilted cloud of points below the diagonal indicates that two parameters vary together. Compare automatic and prior ranges to spot a distribution cut short by a model limit.
 
-$$
-b = \max\left(b_{floor},\; 2\max_k \tau_k\right),
-\qquad
-s = \max\left(1,\; \lfloor 0.3\min_k \tau_k \rfloor\right).
-$$
+## Outputs
 
-Here `b` is the burn-in used and `s` is the thinning factor.
+### When can I quote an interval?
 
-If autocorrelation estimation fails, the manual burn-in floor is used and thinning falls back to 1.
+Check that the retained traces cover the same region and that the run spans many autocorrelation times for the slowest parameter. Compare the interval with the prior and the model limits. If the distribution is still rising at a grid boundary, report that limit. More steps cannot extend the grid.
 
-## Diagnostics
+For a derived quantity such as the CV wind mass-loss rate, combine the disc rate and wind fraction **within each draw**. This preserves their correlation. [[Inference Tool — Export Results]] gives the conversion from the logarithmic disc coordinate.
 
-Stage 4 currently builds:
+### Which spectrum am I looking at?
 
-- a **raw trace plot** before burn-in removal
-- a **post-burn trace plot** after burn-in and thinning
-- **ArviZ summary statistics**
-- **posterior plots**
-- **corner plots** with optional truth markers in validation mode. When prior
-  ranges and/or nuisance terms are present the corner plot is shown as tabs:
-  **Posterior (Auto Range)**, **Full Prior Range**, and **Marginalised** copies
-  of each. The marginalised tabs hide the GP covariance and Chebyshev nuisance
-  terms (still sampled, just not displayed) so the cornerplot shows only the
-  physical grid parameters plus Av and Distance.
-- a **spectrum view** evaluated at the selected posterior mean or median parameters
-- an optional solid purple **Sirocco Model** overlay after using **Run Sirocco Model** in the export controls
-- a **results table** with the selected centre, posterior standard deviation, and separate 16th/84th percentile bounds
-- an **Export to Parameter Playground** button that loads the selected summary point into the Stage 2 playground sliders
-
-The notebook also reports the final burn-in used, thinning factor, effective sample count, and per-parameter autocorrelation times when available.
-
-## Choosing Mean Or Median
-
-The **Report posterior means / medians** switch applies one choice to the
-parameter table, posterior and corner markers, spectrum and residuals, offsets
-from known truth, Parameter Playground, and exports. Its label follows the active
-setting: **Report posterior medians** when off (the default), or **Report posterior
-means** when on. Both model spectra are cached after sampling; changing the
-switch updates completed results without running MCMC or Sirocco.
-
-Summaries use the displayed coordinates. Distance is computed for each retained
-draw in **parsecs**, then averaged or median-combined; the chosen distance is
-converted back to `log_scale` for the model. A grid axis labelled as a logarithm
-stays in log coordinates. Thus, a mean on a log axis is not an arithmetic mean
-in the corresponding physical units. The displayed spectrum is a model at the
-chosen parameter vector, not an average of spectra across posterior draws.
-
-Corner titles name the chosen centre and show the unchanged **16th–84th
-percentile interval**. These bounds need not be symmetric about the mean or
-median. The results table's `Δ/SD` uses the selected centre and the posterior
-standard deviation. ArviZ keeps the same standard deviation, HDI bounds and convergence diagnostics
-in either mode; its point-estimate and Monte Carlo error columns follow the
-selected mean or median.
-
-A Sirocco overlay is shown only for the parameter vector and MCMC run that
-produced it. After changing the summary, use **Run Sirocco Model** to obtain a
-matching comparison. Switching back restores the retained overlay if it still
-matches. If a model cannot be evaluated at one summary, that model is reported
-as unavailable; the other summary is never substituted.
-
-## Behind The Scenes
-
-The log-probability evaluation calls `SpectrumModel.log_likelihood(priors)`. In the current implementation the relative log-likelihood is
-
-$$
-\log \mathcal{L} = -\frac{1}{2}\left(\log \det C + r^\top C^{-1} r\right),
-$$
-
-with the constant $-n\log(2\pi)/2$ omitted because it does not affect optimisation or sampling for a fixed observation.
-
-The covariance matrix can contain observational uncertainty, propagated
-emulator uncertainty, the fitted global covariance term, and, when Stage 2
-enabled them and Stage 3 accepted them, fixed local covariance kernels. The
-local kernels are deliberately frozen before MCMC to keep the
-posterior dimension manageable.
+- **Report posterior medians** is the default. Use the median for the 50th percentile or the mean for the arithmetic average in the displayed coordinate. Switch to **Report posterior means** to change the table, markers, model, playground and export summary without resampling. Distances are summarised in pc. Logarithmic axes stay logarithmic.
+- The table gives the centre, posterior standard deviation and 16th and 84th percentiles. The two percentile values are interval endpoints. They need not lie equally far from the median. The highest-density interval in the ArviZ summary can differ from them. For validation, Δ/SD is the selected centre minus truth, divided by the posterior standard deviation. In 0.6.0 disregard Δ/SD for [[CV boundary-layer axes 7 and 8|Grid-Inspector-—-Available-Grids]].
+- **Posterior (Auto Range)** shows the draws. **Full Prior Range** uses finite plotting limits for unbounded priors. When available, **Marginalised** views hide the tilt and two GP terms. The percentile limits remain the same when you switch centre.
+- The spectrum uses one vector of individual parameter centres. For separated peaks, this vector can fall between peaks. Compare its spectrum with the Stage 3 solution and inspect the joint draws before adopting it. **Export to Parameter Playground** copies this point to Stage 2. A Sirocco comparison appears only when it matches the current run and summary.
 
 ## Troubleshooting
 
-- **Walkers leave the useful region**: tighten the Stage 2 priors or freeze weakly constrained nuisance parameters.
-- **Autocorrelation times are invalid**: increase the total step count or reduce the sampled dimensionality.
-- **You see very few effective samples**: the chain is probably too short after burn-in and thinning.
-- **A parameter should stay fixed during posterior sampling**: freeze it here instead of rebuilding the Stage 3 model.
+If autocorrelation times are unavailable, the fallback discard count says nothing about convergence. Increase **Steps** and inspect the new traces. If different groups of walkers remain apart, compare the Stage 3 solutions and check whether the posterior has separate peaks.
+
+## References
+
+[[Inference Tool — Stage 3 MLE]] · [[Inference Tool — Export Results]]

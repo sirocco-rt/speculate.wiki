@@ -1,126 +1,121 @@
 # Installation
 
-Install Speculate locally for the full workflow, or use the hosted HuggingFace Space for lightweight browsing and quick-look fitting.
+Set up Python 3.12 for local analysis or open the Speculate Space in a browser.
 
 ---
 
 ## Overview
 
-Speculate is a Python package distributed alongside the
-[Sirocco](https://github.com/sirocco-rt) repository. A local installation gives
-you every tool — downloads, GP training, MCMC inference, Quick Fit, and the
-benchmark suite. The hosted Space at
-[`huggingface.co/spaces/Sirocco-rt/Speculate`](https://huggingface.co/spaces/Sirocco-rt/Speculate)
-deliberately exposes only the [[Home Tab]], [[Grid Inspector]], and
-[[Quick Fit]]. Pick the deployment that matches the work you intend to do.
+Start on the Space to inspect spectra or try Quick Fit. Install locally to train an emulator, sample a posterior or run benchmarks. A CPU is sufficient to launch the app. A GPU is recommended for larger models. Sirocco is a separate installation, needed for new simulations.
 
-A GPU is **not** required, but neural-network training in [[Quick Fit]] and
-GP training in the [[Training Tool]] become noticeably faster with one.
+## Availability
 
-## Local Installation
+| Mode | What you need |
+| --- | --- |
+| Local install | A copy of the repository and a Conda or uv environment. All tools are available. |
+| HuggingFace Space | Open [Sirocco-rt](https://huggingface.co/Sirocco-rt) and select the Speculate Space for Home, Grid Inspector and pre-trained Quick Fit. |
 
-### Option A — Conda (recommended)
+## Workflow
 
-Conda resolves system-level dependencies, including Git LFS and CUDA
-drivers, in a single step:
+### Get the application
+
+If you already have a checkout, change to the directory containing `run.py` and `requirements.txt`. Otherwise, from the directory where you want to keep the software, run
+
+```bash
+git clone https://github.com/sirocco-rt/speculate.git
+cd speculate
+```
+
+Choose one of the two routes below. Both install the same Python requirements. Conda includes Git LFS in the environment. With uv, install Git LFS separately if you want the images and videos.
+
+### Conda
+
+In the repository directory, run
 
 ```bash
 conda env create -f environment.yml
 conda activate speculate_env
+```
+
+The environment includes Git LFS and uses pip to install the packages in `requirements.txt` with the NVIDIA package index. The environment file does not specify a system GPU driver.
+
+### uv
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and, for the media files, [Git LFS](https://git-lfs.com). In the repository directory, run
+
+```bash
+uv venv speculate_env --python 3.12
+source speculate_env/bin/activate
+uv pip install --extra-index-url https://pypi.nvidia.com -r requirements.txt
+```
+
+### Media and launch
+
+For either installation, fetch the optional images and videos with
+
+```bash
 git lfs install && git lfs pull
 ```
 
-### Option B — Standard Python (pip / uv)
+The server listens on all network interfaces (`0.0.0.0`). Other machines may be able to reach the port if your network allows it. On a cluster, use a compute node and follow your site's port-forwarding instructions.
 
-Use this path if you prefer a plain virtualenv or are managing CUDA yourself:
-
-1. Create and activate the environment:
-
-   ```bash
-   python -m venv speculate_env
-   source speculate_env/bin/activate
-   ```
-
-2. Install Python dependencies (the NVIDIA index supplies CUDA wheels):
-
-   ```bash
-   pip install --extra-index-url https://pypi.nvidia.com -r requirements.txt
-   ```
-
-3. Pull large assets via [Git LFS](https://git-lfs.github.com/):
-
-   ```bash
-   git lfs version
-   git lfs install && git lfs pull
-   ```
-
-> Git LFS only ships image and video assets. Speculate is fully functional
-> without them; the UI simply renders without inline graphics.
-
-## Launching The Local App
-
-From the repository root:
+With the environment active, start Speculate with
 
 ```bash
-source speculate_env/bin/activate     # or: conda activate speculate_env
 python run.py
 ```
 
-`run.py` starts a marimo server on port `8080` and opens your browser
-automatically. If the default port is occupied it falls back to a random
-free port in the range `8000`–`8800`. To pin a specific port (useful when
-port-forwarding from a remote host):
+### The next time you run Speculate
+
+You only need to create the environment once. Return to the repository directory, activate the environment you created, then run `python run.py` again.
+
+| How you installed it | Command to reactivate it |
+| --- | --- |
+| Conda | `conda activate speculate_env` |
+| uv, in a Bash shell | `source speculate_env/bin/activate` |
+
+## Controls
+
+The default port is `8080`. If it is busy, the launcher makes one random choice from `8000` to `8799` without checking that port. An explicit port takes precedence.
 
 ```bash
 python run.py --port 7860
 ```
 
-The Home tab confirms which deployment is running. **Local Mode Active**
-indicates the full sidebar; otherwise see the [[Home Tab]] page.
+## Outputs
 
-## Running On A Remote GPU Or HPC
+For a local run on the default port you should see
 
-Speculate does not ship cluster-specific launch scripts. The generic
-workflow is:
+```text
+Starting Speculate on http://localhost:8080
+Browser will open automatically...
+```
 
-1. Request an interactive compute session on the cluster.
-2. Activate the Speculate environment on the remote host.
-3. Launch with a fixed port, e.g. `python run.py --port 7860`.
-4. Port-forward that port from the remote host to your local browser
-   (typically with `ssh -L 7860:localhost:7860 user@host`).
+Use the address printed in **your** terminal if the port differs. Check for **Local Mode Active** on the [[Home Tab]]. On a remote node, the browser on your own machine needs the forwarded port.
 
-Scheduler commands and SSH options are site-specific; consult your local
-HPC documentation for the exact incantations.
+For a first fit, choose **Specific model** in [[Model Downloader]]. To run a simulation, check the [[Sirocco requirements|Benchmark-Suite-—-Tier-3-Observational-Spectra]].
 
-## Hosted Quick-Look Deployment
+### How much data do I need?
 
-The HuggingFace Space at
-[`huggingface.co/spaces/Sirocco-rt/Speculate`](https://huggingface.co/spaces/Sirocco-rt/Speculate)
-runs Speculate in a restricted, low-resource mode. Only the [[Home Tab]],
-[[Grid Inspector]], and [[Quick Fit]] tabs are reachable. The Space sleeps
-after periods of inactivity and may take a moment to restart on first
-request.
+For a pre-trained model, download the required model file only. To train locally, extract the spectra for the grid you plan to use. Before training or loading a Gaussian-process emulator, check the memory estimate in [[Training Tool]] or [[Inference Tool — Stage 1 Setup & Data Loading]]. The model file size alone cannot tell you how much memory the calculation will need.
 
-Use the Space when you want a published grid browse or a pretrained χ² fit
-without installing anything; switch to a local install for any other
-workflow.
+### Where are my files?
+
+| Directory under the Speculate root | Contents |
+| --- | --- |
+| `sirocco_grids/` | Extracted spectra and lookup tables |
+| `Grid-Emulator_Files/` | Processed grids and trained models |
+| `observation_files/` | Demonstrations and validated uploads |
+| `exports/` | Quick Fit exports and the default Inference output |
+| `benchmark_results/` | Benchmark reports and checkpoints |
 
 ## Troubleshooting
 
-- **Port 8080 is already in use.** `run.py` will pick a random free port
-  in `8000`–`8800`. Pass `--port` to choose explicitly.
-- **The UI is missing graphics.** Git LFS assets were not pulled. Run
-  `git lfs install && git lfs pull` from the repository root.
-- **Hosted Space is missing tools.** Expected. Use a local install for
-  the [[Model Downloader]], [[Training Tool]], [[Inference Tool]], or
-  [[Benchmark Suite]].
-- **CUDA wheels failed to install.** Re-run `pip install` with the
-  `--extra-index-url https://pypi.nvidia.com` flag, or use the Conda
-  path which manages CUDA automatically.
+- If the selected port is busy, run again with an unused port.
+- If images are missing, check `git lfs version` and repeat the media step.
+- If installation fails on `cuml-cu12`, check that the NVIDIA index is included. This dependency is listed only for Linux.
+- If the Space has gone to sleep, restart it when prompted.
 
 ## References
 
-- `run.py` — launch script and port-fallback logic.
-- `environment.yml` / `requirements.txt` — dependency specifications.
-- [[Quick Start|Quick-Start]] — first session walkthrough after install.
-
+[[Quick Start|Quick-Start]] · [Installation instructions](https://github.com/sirocco-rt/speculate/blob/main/README.md)
